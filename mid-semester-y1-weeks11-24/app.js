@@ -385,7 +385,7 @@ document.querySelector(".topbar [data-top=teacher]").addEventListener("click",()
 async function init(){
   // Render the landing page immediately; load the large question bank in the background.
   home();
-  const dataReady=ensureData();
+  const dataReady=ensureData();dataReady.catch(()=>{});
   if(state.teacherToken){await dataReady;await loadTeacherData();return;}
   if(state.token&&state.student){await dataReady;await continueStudent();return;}
 }
