@@ -18,7 +18,7 @@ const state = {
 const letters="ABCD";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function toast(t){const x=$("#toast");x.textContent=t;x.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>x.classList.remove("show"),3200);}
-function setPage(p){state.page=p;window.scrollTo(0,0);}
+function setPage(p){state.page=p;document.body.dataset.page=p;document.documentElement.dataset.page=p;window.scrollTo(0,0);}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 async function api(action,payload={}){
   const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY},body:JSON.stringify({p_action:action,p_payload:payload})});
@@ -241,7 +241,9 @@ main.addEventListener("click",async e=>{
     if(a==="next"){if(state.qIndex===39){state.confirmSubmit=true;renderTest();}else{state.qIndex++;renderTest();}return;}
     if(a==="jump"){state.qIndex=Number(b.dataset.index);renderTest();return;}
     if(a==="flag"){const qi=state.attempt.question_order[state.qIndex];if(state.flagged.includes(qi))state.flagged=state.flagged.filter(x=>x!==qi);else state.flagged.push(qi);localStorage.setItem("midsem_y1_flags",JSON.stringify(state.flagged));renderTest();return;}
-    if(a==="submit"){state.confirmSubmit=true;renderTest();return;}\n    if(a==="cancel-submit"){state.confirmSubmit=false;renderTest();return;}\n    if(a==="confirm-submit"){await finishExam(false,true);return;}
+    if(a==="submit"){state.confirmSubmit=true;renderTest();return;}
+    if(a==="cancel-submit"){state.confirmSubmit=false;renderTest();return;}
+    if(a==="confirm-submit"){await finishExam(false,true);return;}
     if(a==="refresh-result"){await loadStudentResult();return;}
     if(a==="print-slip"){if(state.result&&state.result.score!=null)printSlip(state.result);return;}
     if(a==="print-student-script"){printStudentScript();return;}
