@@ -337,10 +337,9 @@ main.addEventListener("change",e=>{if(e.target.matches("[data-setting]"))changeS
 main.addEventListener("input",e=>{if(e.target.id==="nameSearch")renderNameList();});
 document.querySelector(".topbar [data-top=teacher]").addEventListener("click",()=>teacherLoginScreen());
 async function init(){
-  // Render the student landing screen immediately; network delays must never leave a blank page.
+  // Render immediately. home() already fetches exam configuration and updates its status.
+  // Avoid making the same configuration request twice during startup.
   home();
-  try{const d=await api("config");updateSettings(d.settings);}
-  catch(e){toast("Online connection is not ready. Check your internet connection and try again.");}
   if(state.teacherToken){await loadTeacherData();return;}
   if(state.token&&state.student){await continueStudent();return;}
 }
