@@ -21,10 +21,18 @@ function toast(t){const x=$("#toast");x.textContent=t;x.classList.add("show");cl
 function setPage(p){state.page=p;document.body.dataset.page=p;document.documentElement.dataset.page=p;window.scrollTo(0,0);}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 async function api(action,payload={}){
-  const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY},body:JSON.stringify({p_action:action,p_payload:payload})});
-  let d={};try{d=await r.json();}catch(e){}
-  if(!r.ok||d.error)throw new Error(d.error||"The server could not complete the request.");
-  return d;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+    const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY},body:JSON.stringify({p_action:action,p_payload:payload}),signal:controller.signal});
+    let d={};try{d=await r.json();}catch(e){}
+    if(!r.ok||d.error)throw new Error(d.error||"The server could not complete the request.");
+    return d;
+  }catch(e){
+    if(e.name==="AbortError")throw new Error("The server is taking too long to respond. Check your internet connection and try again.");
+    if(e instanceof TypeError)throw new Error("Connection problem. Please check your internet connection and try again.");
+    throw e;
+  }finally{clearTimeout(timeout);}
 }
 function updateSettings(s){if(s)state.settings=s;}
 function studentPayload(){return {phone:state.student.phone,token:state.token};}
@@ -78,19 +86,33 @@ async function continueStudent(){
 function renderNotes(){
   setPage("notes");state.viewed=new Set();
   const T=DATA[state.student.subject];
-  main.innerHTML='<section class="panel"><div class="small muted">'+esc(state.student.full_name)+' · '+esc(state.student.class_name)+' · '+T.title+'</div><h2 style="margin-top:8px">Topic materials (optional review)</h2><p class="lead">You may read these topic notes and worked examples if you need to revise. You do not have to open every topic. When you are ready, tick the confirmation below to proceed.</p><div class="progress"><i id="notesProgress"></i></div><p id="notesCount" class="small muted">Optional review: 0 of 14 topics opened</p><div class="note-list">'+T.notes.map((n,i)=>'<details data-week="'+n.w+'"><summary><span class="week-tag">Week '+n.w+'</span><span>'+esc(n.t)+'</span></summary><div class="note-body"><ul>'+n.p.map(x=>'<li>'+x+'</li>').join("")+'</ul><div class="example"><strong>WORKED EXAMPLE</strong><div>'+n.ex[0]+'</div>'+n.ex.slice(1).map(x=>'<div style="margin-top:5px">'+x+'</div>').join("")+'</div></div></details>').join("")+'</div><label style="display:flex;align-items:center;gap:9px"><input id="notesConfirm" type="checkbox" style="width:18px;height:18px"> I confirm that I have read the materials or I am already familiar with the content, and I am ready to start the test.</label><div class="actions"><button class="btn" id="beginBtn" data-action="begin-exam" disabled>Start the test</button><button class="btn ghost" data-action="home">Exit</button></div></section>';
+  main.innerHTML='<section class="panel"><div class="small muted">'+esc(state.student.full_name)+' · '+esc(state.student.class_name)+' · '+T.title+'</div><h2 style="margin-top:8px">Topic materials (optional review)</h2><p class="lead">You may read these topic notes and worked examples if you need to revise. You do not have to open every topic. When you are ready, tick the confirmation below to proceed.</p><div class="progress"><i id="notesProgress"></i></div><p id="notesCount" class="small muted">Optional review: 0 of 14 topics opened</p><div class="note-list">'+T.notes.map((n,i)=>'<details data-week="'+n.w+'"><summary><span class="week-tag">Week '+n.w+'</span><span>'+esc(n.t)+'</span></summary><div class="note-body"><ul>'+n.p.map(x=>'<li>'+x+'</li>').join("")+'</ul><div class="example"><strong>WORKED EXAMPLE</strong><div>'+n.ex[0]+'</div>'+n.ex.slice(1).map(x=>'<div style="margin-top:5px">'+x+'</div>').join("")+'</div></div></details>').join("")+'</div><label style="display:flex;align-items:center;gap:9px"><input id="notesConfirm" type="checkbox" style="width:18px;height:18px"> I confirm that I have read the materials or I am already familiar with the content, and I am ready to start the test.</label><p class="small muted" id="examAvailability">The test will check whether your teacher has opened it when you press Start.</p><div class="actions"><button class="btn" id="beginBtn" data-action="begin-exam" disabled>Start the test</button><button class="btn ghost" data-action="home">Exit</button></div></section>';
   const details=[...main.querySelectorAll("details[data-week]")];
   details.forEach(d=>d.addEventListener("toggle",()=>{if(d.open){state.viewed.add(d.dataset.week);const n=$("#notesCount"),p=$("#notesProgress");if(n)n.textContent="Optional review: "+state.viewed.size+" of 14 topics opened";if(p)p.style.width=(state.viewed.size/14*100)+"%";checkNotes();}}));
   $("#notesConfirm").onchange=checkNotes;
 }
 function checkNotes(){const b=$("#beginBtn");if(b)b.disabled=!$("#notesConfirm")?.checked;}
 async function beginExam(){
+  const b=$("#beginBtn");
+  if(!b||b.disabled||b.dataset.busy==="1")return;
+  b.dataset.busy="1";b.disabled=true;b.textContent="Checking test availability…";
   try{
+    const cfg=await api("config");
+    updateSettings(cfg.settings);
+    if(!state.settings.exam_open){
+      toast("The test is currently closed. Please ask your teacher to open it before you start.");
+      return;
+    }
+    b.textContent="Starting test…";
     const order=shuffle(Array.from({length:40},(_,i)=>i));
     const perm=Array.from({length:40},()=>shuffle([0,1,2,3]));
     const d=await api("start",{...studentPayload(),question_order:order,option_order:perm});
+    if(!d.attempt)throw new Error("The test could not start. Please try again or contact your teacher.");
     state.attempt=d.attempt;state.answers=d.attempt.answers||"-".repeat(40);state.qIndex=0;state.flagged=[];localStorage.setItem("midsem_y1_flags","[]");renderTest();
-  }catch(e){toast(e.message);}
+  }catch(e){toast(e.message||"The test could not start. Please try again.");}
+  finally{
+    if(b.isConnected){b.dataset.busy="";b.disabled=!$("#notesConfirm")?.checked;b.textContent="Start the test";}
+  }
 }
 function timeLeft(){if(!state.attempt)return 0;return Math.max(0,80*60000-(Date.now()-new Date(state.attempt.started_at).getTime()));}
 function fmtTime(ms){const s=Math.ceil(ms/1000),m=Math.floor(s/60),r=s%60;return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");}
