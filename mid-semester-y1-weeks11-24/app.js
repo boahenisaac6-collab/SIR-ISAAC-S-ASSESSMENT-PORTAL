@@ -99,7 +99,7 @@ function renderTest(){
   const order=state.attempt.question_order,qi=order[state.qIndex],q=DATA[state.student.subject].qs[qi],perm=state.attempt.option_order[qi];
   const answered=state.answers.replace(/-/g,"").length;
   main.innerHTML='<section class="panel"><div class="exam-head"><div><div class="small muted">'+esc(state.student.full_name)+' · '+esc(state.student.class_name)+'</div><h2 style="margin:5px 0">'+DATA[state.student.subject].title+' · Objective Test</h2><div class="small muted">Question '+(state.qIndex+1)+' of 40 · Week '+q.w+'</div></div><div class="timer" id="timer">80:00</div></div><div class="progress" style="margin-top:14px"><i style="width:'+(answered/40*100)+'%"></i></div><div class="q-card"><div class="q-top"><span>QUESTION '+(state.qIndex+1)+'</span><span>WEEK '+q.w+'</span></div><div class="q-stem">'+q.q+(q.f||"")+'</div><div id="options">'+perm.map((original,display)=>'<button class="option '+(state.answers[qi]===String(original)?"selected":"")+'" data-action="answer" data-option="'+original+'"><span class="letter">'+letters[display]+'</span><span class="optext">'+q.o[original]+'</span></button>').join("")+'</div></div><div class="q-nav"><button class="btn ghost" data-action="prev" '+(state.qIndex===0?"disabled":"")+'>← Previous</button><div class="small muted">'+answered+' answered · '+(40-answered)+' remaining</div><button class="btn" data-action="next">'+(state.qIndex===39?"Review & submit":"Next →")+'</button></div><div class="q-grid">'+order.map((original,i)=>'<button class="'+(i===state.qIndex?"current ":"")+(state.answers[original]!=="-"?"answered ":"")+(state.flagged.includes(original)?"flagged":"")+'" data-action="jump" data-index="'+i+'">'+(i+1)+'</button>').join("")+'</div><div class="actions"><button class="btn ghost smallbtn" data-action="flag">'+(state.flagged.includes(qi)?"Remove flag":"Flag this question")+'</button><button class="btn red smallbtn" data-action="submit">Submit test</button></div><p class="small muted">Your answers are saved online as you work. Once submitted, you cannot change them.</p></section>';
-  updateTimer();state.timerId=setInterval(updateTimer,1000);
+  if(state.confirmSubmit)main.insertAdjacentHTML("beforeend",'<section class="panel"><h3>Submit your test?</h3><p class="small muted">Once submitted, your answers cannot be changed. You can still choose to review your answers before submitting.</p><div class="actions"><button class="btn ghost" data-action="cancel-submit">Keep working</button><button class="btn red" data-action="confirm-submit">Confirm submission</button></div></section>');updateTimer();state.timerId=setInterval(updateTimer,1000);
 }
 function updateTimer(){const el=$("#timer");if(!el)return;const left=timeLeft();el.textContent=fmtTime(left);el.classList.toggle("danger",left<5*60000);if(left<=0){clearInterval(state.timerId);finishExam(true);}}
 function queueSave(){clearTimeout(state.saveTimer);localStorage.setItem("midsem_y1_local_answers",state.answers);state.saveTimer=setTimeout(saveAnswers,250);}
@@ -107,9 +107,9 @@ async function saveAnswers(){
   try{const d=await api("save",{...studentPayload(),answers:state.answers});if(d.submitted&&d.attempt){state.attempt=d.attempt;await loadStudentResult();}}
   catch(e){toast("Could not sync your latest answer: "+e.message);}
 }
-async function finishExam(auto=false){
+async function finishExam(auto=false,confirmed=false){
   clearInterval(state.timerId);clearTimeout(state.saveTimer);
-  if(!auto&&!confirm("Submit your test now? You will not be able to change your answers.")){renderTest();return;}
+  if(!auto&&!confirmed){state.confirmSubmit=true;renderTest();return;}state.confirmSubmit=false;
   try{
     const d=await api("submit",{...studentPayload(),answers:state.answers});
     state.result=d.result;state.answerKey=d.answer_key||null;updateSettings(d.settings);
@@ -238,10 +238,10 @@ main.addEventListener("click",async e=>{
     if(a==="begin-exam"){await beginExam();return;}
     if(a==="answer"){const order=state.attempt.question_order,qi=order[state.qIndex],orig=String(b.dataset.option);state.answers=state.answers.slice(0,qi)+orig+state.answers.slice(qi+1);renderTest();queueSave();return;}
     if(a==="prev"){state.qIndex=Math.max(0,state.qIndex-1);renderTest();return;}
-    if(a==="next"){if(state.qIndex===39){if(confirm("You have reached the last question. Submit your test?"))await finishExam(false);}else{state.qIndex++;renderTest();}return;}
+    if(a==="next"){if(state.qIndex===39){state.confirmSubmit=true;renderTest();}else{state.qIndex++;renderTest();}return;}
     if(a==="jump"){state.qIndex=Number(b.dataset.index);renderTest();return;}
     if(a==="flag"){const qi=state.attempt.question_order[state.qIndex];if(state.flagged.includes(qi))state.flagged=state.flagged.filter(x=>x!==qi);else state.flagged.push(qi);localStorage.setItem("midsem_y1_flags",JSON.stringify(state.flagged));renderTest();return;}
-    if(a==="submit"){await finishExam(false);return;}
+    if(a==="submit"){state.confirmSubmit=true;renderTest();return;}\n    if(a==="cancel-submit"){state.confirmSubmit=false;renderTest();return;}\n    if(a==="confirm-submit"){await finishExam(false,true);return;}
     if(a==="refresh-result"){await loadStudentResult();return;}
     if(a==="print-slip"){if(state.result&&state.result.score!=null)printSlip(state.result);return;}
     if(a==="print-student-script"){printStudentScript();return;}
