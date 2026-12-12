@@ -13,7 +13,7 @@ const state = {
   attempt:null, result:null, answerKey:null, settings:{exam_open:false,release_scores:false,release_scripts:false},
   qIndex:0, answers:"----------------------------------------", flagged:[],
   viewed:new Set(), timerId:null, saveTimer:null, teacherToken:sessionStorage.getItem("midsem_y1_teacher_token") || "",
-  teacherData:null, filterSubject:"m", filterClass:"", pendingStudentAction:null
+  teacherData:null, filterSubject:"m", filterClass:"", pendingStudentAction:null, confirmSubmit:false, finalSubmitConfirm:false, submitting:false
 };
 const letters="ABCD";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -24,7 +24,7 @@ async function api(action,payload={}){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),15000);
   try{
-    const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY},body:JSON.stringify({p_action:action,p_payload:payload}),signal:controller.signal});
+    const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY},cache:"no-store",body:JSON.stringify({p_action:action,p_payload:payload}),signal:controller.signal});
     let d={};try{d=await r.json();}catch(e){}
     if(!r.ok||d.error)throw new Error(d.error||"The server could not complete the request.");
     return d;
@@ -121,7 +121,14 @@ function renderTest(){
   const order=state.attempt.question_order,qi=order[state.qIndex],q=DATA[state.student.subject].qs[qi],perm=state.attempt.option_order[qi];
   const answered=state.answers.replace(/-/g,"").length;
   main.innerHTML='<section class="panel"><div class="exam-head"><div><div class="small muted">'+esc(state.student.full_name)+' · '+esc(state.student.class_name)+'</div><h2 style="margin:5px 0">'+DATA[state.student.subject].title+' · Objective Test</h2><div class="small muted">Question '+(state.qIndex+1)+' of 40 · Week '+q.w+'</div></div><div class="timer" id="timer">80:00</div></div><div class="progress" style="margin-top:14px"><i style="width:'+(answered/40*100)+'%"></i></div><div class="q-card"><div class="q-top"><span>QUESTION '+(state.qIndex+1)+'</span><span>WEEK '+q.w+'</span></div><div class="q-stem">'+q.q+(q.f||"")+'</div><div id="options">'+perm.map((original,display)=>'<button class="option '+(state.answers[qi]===String(original)?"selected":"")+'" data-action="answer" data-option="'+original+'"><span class="letter">'+letters[display]+'</span><span class="optext">'+q.o[original]+'</span></button>').join("")+'</div></div><div class="q-nav"><button class="btn ghost" data-action="prev" '+(state.qIndex===0?"disabled":"")+'>← Previous</button><div class="small muted">'+answered+' answered · '+(40-answered)+' remaining</div><button class="btn" data-action="next">'+(state.qIndex===39?"Review & submit":"Next →")+'</button></div><div class="q-grid">'+order.map((original,i)=>'<button class="'+(i===state.qIndex?"current ":"")+(state.answers[original]!=="-"?"answered ":"")+(state.flagged.includes(original)?"flagged":"")+'" data-action="jump" data-index="'+i+'">'+(i+1)+'</button>').join("")+'</div><div class="actions"><button class="btn ghost smallbtn" data-action="flag">'+(state.flagged.includes(qi)?"Remove flag":"Flag this question")+'</button><button class="btn red smallbtn" data-action="submit">Submit test</button></div><p class="small muted">Your answers are saved online as you work. Once submitted, you cannot change them.</p></section>';
-  if(state.confirmSubmit)main.insertAdjacentHTML("beforeend",'<section class="panel"><h3>Submit your test?</h3><p class="small muted">Once submitted, your answers cannot be changed. You can still choose to review your answers before submitting.</p><div class="actions"><button class="btn ghost" data-action="cancel-submit">Keep working</button><button class="btn red" data-action="confirm-submit">Confirm submission</button></div></section>');updateTimer();state.timerId=setInterval(updateTimer,1000);
+  if(state.confirmSubmit){
+    const unanswered=state.answers.split("").filter(x=>x==="-").length;
+    main.insertAdjacentHTML("beforeend",'<div class="smart-modal-backdrop"><section class="smart-modal" role="dialog" aria-modal="true" aria-labelledby="submitTitle"><div class="modal-symbol">!</div><div class="eyebrow">SUBMISSION CHECK</div><h2 id="submitTitle">You are about to submit</h2><p>Take a moment to confirm that you have completed your work. Once submitted, you cannot change your answers.</p><div class="submit-summary"><div><b>'+(40-unanswered)+'/40</b><span>Answered</span></div><div class="'+(unanswered?'needs-attention':'')+'"><b>'+unanswered+'</b><span>Unanswered</span></div></div>'+(unanswered?'<p class="modal-warning">You still have '+unanswered+' unanswered question(s). You may go back and complete them.</p>':'<p class="modal-ready">All 40 questions have an answer.</p>')+'<div class="modal-actions"><button class="btn ghost" data-action="cancel-submit">Go back and review</button><button class="btn" data-action="continue-submit">Continue</button></div></section></div>');
+  }
+  if(state.finalSubmitConfirm){
+    main.insertAdjacentHTML("beforeend",'<div class="smart-modal-backdrop"><section class="smart-modal" role="dialog" aria-modal="true" aria-labelledby="finalSubmitTitle"><div class="modal-symbol final">✓</div><div class="eyebrow">FINAL CONFIRMATION</div><h2 id="finalSubmitTitle">Submit your test now?</h2><p>This is your final confirmation. Your answers will be submitted for marking and you will no longer be able to edit them.</p><div class="modal-actions"><button class="btn ghost" data-action="cancel-final-submit">Not yet</button><button class="btn red" data-action="confirm-submit">Yes, submit my test</button></div></section></div>');
+  }
+  updateTimer();state.timerId=setInterval(updateTimer,1000);
 }
 function updateTimer(){const el=$("#timer");if(!el)return;const left=timeLeft();el.textContent=fmtTime(left);el.classList.toggle("danger",left<5*60000);if(left<=0){clearInterval(state.timerId);finishExam(true);}}
 function queueSave(){clearTimeout(state.saveTimer);localStorage.setItem("midsem_y1_local_answers",state.answers);state.saveTimer=setTimeout(saveAnswers,250);}
@@ -131,12 +138,13 @@ async function saveAnswers(){
 }
 async function finishExam(auto=false,confirmed=false){
   clearInterval(state.timerId);clearTimeout(state.saveTimer);
-  if(!auto&&!confirmed){state.confirmSubmit=true;renderTest();return;}state.confirmSubmit=false;
+  if(!auto&&!confirmed){state.confirmSubmit=true;state.finalSubmitConfirm=false;renderTest();return;}state.confirmSubmit=false;state.finalSubmitConfirm=false;state.submitting=true;
   try{
+    const submitButton=main.querySelector("[data-action=confirm-submit]");if(submitButton){submitButton.disabled=true;submitButton.classList.add("is-loading");submitButton.textContent="Submitting your work…";}
+    toast("Submitting your answers securely…");
     const d=await api("submit",{...studentPayload(),answers:state.answers});
-    state.result=d.result;state.answerKey=d.answer_key||null;updateSettings(d.settings);
-    renderResult();
-  }catch(e){toast(e.message);renderTest();}
+    state.submitting=false;state.result=d.result;state.answerKey=d.answer_key||null;updateSettings(d.settings);toast("Your test has been submitted successfully.","success");renderResult();
+  }catch(e){state.submitting=false;toast(e.message||"Submission failed. Your saved answers are still available.","error");renderTest();}
 }
 async function loadStudentResult(){
   try{const d=await api("student_result",studentPayload());updateSettings(d.settings);state.result=d.attempt;state.answerKey=d.answer_key||null;if(d.attempt&&d.attempt.status==="submitted")renderResult();else if(d.attempt){state.attempt=d.attempt;state.answers=d.attempt.answers;renderTest();}}
@@ -206,7 +214,7 @@ function renderTeacher(){
   const roster=d.roster.filter(x=>x.subject===state.filterSubject&&(!state.filterClass||x.class_name===state.filterClass));
   const L=filteredAttempts();
   const registered=d.students.filter(s=>s.subject===state.filterSubject&&(!state.filterClass||s.class_name===state.filterClass));
-  main.innerHTML='<section class="panel"><div class="exam-head"><div><div class="small muted">ADMINISTRATION</div><h2 style="margin:4px 0">Teacher dashboard</h2></div><div class="actions" style="margin:0"><button class="btn ghost smallbtn" data-action="teacher-refresh">Refresh</button><button class="btn ghost smallbtn" data-action="teacher-logout">Log out</button></div></div><div class="info-grid" style="margin-top:14px"><div class="info-box"><b>'+submitted+'</b><span>Submitted scripts</span></div><div class="info-box"><b>'+active+'</b><span>In-progress tests</span></div><div class="info-box"><b>'+roster.length+'</b><span>Students on register</span></div></div></section>'+
+  main.innerHTML='<section class="panel"><div class="exam-head"><div><div class="small muted">ADMINISTRATION</div><h2 style="margin:4px 0">Teacher dashboard</h2><div class="admin-exam-state '+(state.settings.exam_open?"is-on":"is-off")+'" id="adminExamState"><span class="state-pulse"></span><b>TEST '+(state.settings.exam_open?"ON · OPEN":"OFF · CLOSED")+'</b><small>'+(state.settings.exam_open?"Students can start the examination.":"Students cannot start a new attempt.")+'</small></div></div><div class="actions" style="margin:0"><button class="btn ghost smallbtn" data-action="teacher-refresh">Refresh</button><button class="btn ghost smallbtn" data-action="teacher-logout">Log out</button></div></div><div class="info-grid" style="margin-top:14px"><div class="info-box"><b>'+submitted+'</b><span>Submitted scripts</span></div><div class="info-box"><b>'+active+'</b><span>In-progress tests</span></div><div class="info-box"><b>'+roster.length+'</b><span>Students on register</span></div></div></section>'+
   '<section class="panel"><h3>Examination controls</h3><p class="small muted">These settings apply to every student on every device. Changes take effect immediately.</p>'+settingRow("exam_open","Open / close the test","When OFF, students cannot start a new attempt. Students already writing may finish or continue saving until their time expires.")+settingRow("release_scores","Allow students to view their scores","Students can see their score out of 40, score out of 20 and topic analysis.")+settingRow("release_scripts","Allow students to view and print marked scripts","Students can view correct answers, worked solutions and print their marked scripts.")+'</section>'+
   '<section class="panel"><div class="exam-head"><div><h3>Student submissions</h3><p class="small muted">Filter, inspect and print results from the central database.</p></div></div><div class="field-row"><div><label>Subject</label><select id="filterSubject"><option value="m" '+(state.filterSubject==="m"?"selected":"")+'>Mathematics</option><option value="am" '+(state.filterSubject==="am"?"selected":"")+'>Additional Mathematics</option></select></div><div><label>Class</label><select id="filterClass"><option value="">All classes</option>'+DATA.classes[state.filterSubject].map(c=>'<option value="'+esc(c)+'" '+(state.filterClass===c?"selected":"")+'>'+esc(c)+'</option>').join("")+'</select></div></div><div class="actions"><button class="btn smallbtn" data-action="print-sheet">Print score sheet</button><button class="btn gold smallbtn" data-action="print-all-scripts">Print marked scripts (all shown)</button><button class="btn ghost smallbtn" data-action="export-csv">Export CSV</button><button class="btn ghost smallbtn" data-action="print-missing">Print not-yet-submitted list</button></div><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>#</th><th>Student</th><th>Class</th><th>Telephone</th><th>Status</th><th>Score /40</th><th></th></tr></thead><tbody>'+L.map((a,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(a.full_name)+'</b></td><td>'+esc(a.class_name)+'</td><td>'+esc(a.student_phone)+'</td><td><span class="status '+(a.status==="submitted"?"ok":"wait")+'">'+(a.status==="submitted"?"Submitted":"In progress")+'</span></td><td>'+(a.status==="submitted"?a.score:"—")+'</td><td>'+(a.status==="submitted"?'<button class="btn ghost smallbtn" data-action="print-one" data-phone="'+esc(a.student_phone)+'">Print script</button>':"")+'</td></tr>').join("")+'</tbody></table></div><p class="small muted">'+L.length+' registered attempts shown. Students without an attempt are listed below.</p></section>'+
   '<section class="panel"><div class="exam-head"><div><h3>Manage individual student attempts</h3><p class="small muted">Reset or delete one student&#39;s attempt without affecting other students.</p></div></div><div class="table-wrap"><table><thead><tr><th>Student</th><th>Class</th><th>Telephone</th><th>Attempt</th><th>Score /40</th><th>Admin actions</th></tr></thead><tbody>'+registered.map(s=>{const a=d.attempts.find(x=>x.student_phone===s.phone);return '<tr><td><b>'+esc(s.full_name)+'</b></td><td>'+esc(s.class_name)+'</td><td>'+esc(s.phone)+'</td><td>'+(a?(a.status==="submitted"?"Submitted":"In progress"):"Not started")+'</td><td>'+(a&&a.status==="submitted"?a.score:"—")+'</td><td><div class="actions" style="margin:0;gap:6px"><button class="btn ghost smallbtn" data-action="manage-student" data-mode="reset" data-phone="'+esc(s.phone)+'">Reset</button><button class="btn smallbtn btn-danger" data-action="manage-student" data-mode="delete" data-phone="'+esc(s.phone)+'">Delete</button></div></td></tr>';}).join("")+'</tbody></table></div><p class="small muted">'+registered.length+' registered students in this filter. Reset clears the attempt but keeps the student registration. Delete removes the attempt and login registration; the class-register entry remains.</p></section>'+  '<section class="panel"><h3>Teacher print resources</h3><div class="grid2"><div><b>Mathematics</b><div class="actions"><button class="btn ghost smallbtn" data-action="paper" data-subject="m">Question paper</button><button class="btn ghost smallbtn" data-action="key" data-subject="m">Answer key + solutions</button></div></div><div><b>Additional Mathematics</b><div class="actions"><button class="btn ghost smallbtn" data-action="paper" data-subject="am">Question paper</button><button class="btn ghost smallbtn" data-action="key" data-subject="am">Answer key + solutions</button></div></div></div></section>';
@@ -234,12 +242,28 @@ async function confirmStudentAction(){
     toast(result.message||(pending.mode==="reset"?"Student attempt reset.":"Student record deleted."));
   }catch(err){if(btn)btn.disabled=false;toast(err.message||"The student action could not be completed.");}
 }
-function settingRow(key,title,desc){return '<div class="switch-row"><div><b>'+title+'</b><small>'+desc+'</small></div><label class="toggle"><input type="checkbox" data-setting="'+key+'" '+(state.settings[key]?"checked":"")+'><span></span></label></div>';}
+function settingRow(key,title,desc){
+  const on=!!state.settings[key];
+  return '<div class="switch-row setting-row '+(on?'is-on':'is-off')+'" data-setting-row="'+key+'"><div class="setting-copy"><b>'+title+'</b><small>'+desc+'</small><div class="setting-live '+(on?'is-on':'is-off')+'" data-setting-state="'+key+'"><i></i><strong>'+(on?'ON':'OFF')+'</strong><span>'+(on?'Active':'Inactive')+'</span></div></div><label class="toggle"><input type="checkbox" data-setting="'+key+'" '+(on?"checked":"")+'><span></span></label></div>';
+}
+function paintSettingState(key,on){
+  const row=main.querySelector('[data-setting-row="'+key+'"]'),badge=main.querySelector('[data-setting-state="'+key+'"]');
+  if(row){row.classList.toggle("is-on",!!on);row.classList.toggle("is-off",!on);}
+  if(badge){badge.classList.toggle("is-on",!!on);badge.classList.toggle("is-off",!on);badge.innerHTML='<i></i><strong>'+(on?'ON':'OFF')+'</strong><span>'+(on?'Active':'Inactive')+'</span>';}
+}
 async function changeSetting(el){
-  const key=el.dataset.setting,value=el.checked;
-  el.disabled=true;
-  try{const d=await api("teacher_settings",{token:state.teacherToken,[key]:value});updateSettings(d.settings);await loadTeacherData();toast("Setting updated.");}
-  catch(e){el.checked=!value;toast(e.message);el.disabled=false;}
+  const key=el.dataset.setting,value=el.checked,previous=!value;
+  el.disabled=true;state.settings={...state.settings,[key]:value};paintSettingState(key,value);
+  toast(value?'Turning ON…':'Turning OFF…');
+  try{
+    const d=await api("teacher_settings",{token:state.teacherToken,[key]:value});
+    updateSettings(d.settings);
+    const adminState=main.querySelector("#adminExamState");
+    if(adminState&&key==="exam_open"){adminState.className="admin-exam-state "+(state.settings.exam_open?"is-on":"is-off");adminState.innerHTML='<span class="state-pulse"></span><b>TEST '+(state.settings.exam_open?"ON · OPEN":"OFF · CLOSED")+'</b><small>'+(state.settings.exam_open?"Students can start the examination.":"Students cannot start a new attempt.")+'</small>';}
+    paintSettingState(key,!!state.settings[key]);
+    toast((key==="exam_open"?"The examination":key==="release_scores"?"Score release":"Marked-script release")+(value?' is now ON.':' is now OFF.'),"success");
+  }catch(e){state.settings={...state.settings,[key]:previous};el.checked=previous;paintSettingState(key,previous);toast(e.message||"The setting could not be changed.","error");}
+  finally{if(el.isConnected)el.disabled=false;}
 }
 function printScoreSheet(){
   const L=filteredAttempts().filter(a=>a.status==="submitted"),sub=DATA[state.filterSubject].title;
@@ -285,8 +309,10 @@ main.addEventListener("click",async e=>{
     if(a==="next"){if(state.qIndex===39){state.confirmSubmit=true;renderTest();}else{state.qIndex++;renderTest();}return;}
     if(a==="jump"){state.qIndex=Number(b.dataset.index);renderTest();return;}
     if(a==="flag"){const qi=state.attempt.question_order[state.qIndex];if(state.flagged.includes(qi))state.flagged=state.flagged.filter(x=>x!==qi);else state.flagged.push(qi);localStorage.setItem("midsem_y1_flags",JSON.stringify(state.flagged));renderTest();return;}
-    if(a==="submit"){state.confirmSubmit=true;renderTest();return;}
+    if(a==="submit"){state.confirmSubmit=true;state.finalSubmitConfirm=false;renderTest();return;}
     if(a==="cancel-submit"){state.confirmSubmit=false;renderTest();return;}
+    if(a==="continue-submit"){state.confirmSubmit=false;state.finalSubmitConfirm=true;renderTest();return;}
+    if(a==="cancel-final-submit"){state.finalSubmitConfirm=false;state.confirmSubmit=true;renderTest();return;}
     if(a==="confirm-submit"){await finishExam(false,true);return;}
     if(a==="refresh-result"){await loadStudentResult();return;}
     if(a==="print-slip"){if(state.result&&state.result.score!=null)printSlip(state.result);return;}
