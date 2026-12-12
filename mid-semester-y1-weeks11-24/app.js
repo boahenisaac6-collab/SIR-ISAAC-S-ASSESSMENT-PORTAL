@@ -264,11 +264,12 @@ main.addEventListener("change",e=>{if(e.target.matches("[data-setting]"))changeS
 main.addEventListener("input",e=>{if(e.target.id==="nameSearch")renderNameList();});
 document.querySelector(".topbar [data-top=teacher]").addEventListener("click",()=>teacherLoginScreen());
 async function init(){
+  // Render the student landing screen immediately; network delays must never leave a blank page.
+  home();
   try{const d=await api("config");updateSettings(d.settings);}
-  catch(e){toast("Online connection is not ready. Refresh the page or check your internet connection.");}
+  catch(e){toast("Online connection is not ready. Check your internet connection and try again.");}
   if(state.teacherToken){await loadTeacherData();return;}
   if(state.token&&state.student){await continueStudent();return;}
-  home();
 }
 init();
 })();
