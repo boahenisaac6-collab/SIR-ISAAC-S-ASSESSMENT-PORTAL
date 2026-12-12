@@ -65,13 +65,13 @@ async function registerStudent(){
   if(!state.studentName)return toast("Select your name from the class register.");
   if(!/^0\d{9}$/.test(phone))return toast("Enter a valid 10-digit telephone number beginning with 0.");
   state.phone=phone;
-  const b=$('[data-action="register"]');if(b){b.disabled=true;b.textContent="Connecting…";}
+  const b=$('[data-action="register"]');if(b){b.disabled=true;b.classList.add("is-loading");b.textContent="Connecting…";}
   try{
     const d=await api("register",{phone,subject:state.subject,class_name:state.className,full_name:state.studentName});
     state.token=d.token;state.student=d.student;localStorage.setItem("midsem_y1_student_token",state.token);localStorage.setItem("midsem_y1_student",JSON.stringify(state.student));
     if(d.attempt){await continueStudent();return;}
     renderNotes();
-  }catch(e){const er=$("#regError");if(er)er.innerHTML='<div class="error">'+esc(e.message)+'</div>';if(b){b.disabled=false;b.textContent="Continue to topic notes";}}
+  }catch(e){const er=$("#regError");if(er)er.innerHTML='<div class="error">'+esc(e.message)+'</div>';if(b){b.disabled=false;b.classList.remove("is-loading");b.textContent="Continue to topic notes";}}
 }
 async function continueStudent(){
   if(!state.token||!state.student){registerScreen();return;}
@@ -95,7 +95,7 @@ function checkNotes(){const b=$("#beginBtn");if(b)b.disabled=!$("#notesConfirm")
 async function beginExam(){
   const b=$("#beginBtn");
   if(!b||b.disabled||b.dataset.busy==="1")return;
-  b.dataset.busy="1";b.disabled=true;b.textContent="Checking test availability…";
+  b.dataset.busy="1";b.disabled=true;b.classList.add("is-loading");b.textContent="Checking test availability…";
   try{
     const cfg=await api("config");
     updateSettings(cfg.settings);
@@ -111,7 +111,7 @@ async function beginExam(){
     state.attempt=d.attempt;state.answers=d.attempt.answers||"-".repeat(40);state.qIndex=0;state.flagged=[];localStorage.setItem("midsem_y1_flags","[]");renderTest();
   }catch(e){toast(e.message||"The test could not start. Please try again.");}
   finally{
-    if(b.isConnected){b.dataset.busy="";b.disabled=!$("#notesConfirm")?.checked;b.textContent="Start the test";}
+    if(b.isConnected){b.dataset.busy="";b.classList.remove("is-loading");b.disabled=!$("#notesConfirm")?.checked;b.textContent="Start the test";}
   }
 }
 function timeLeft(){if(!state.attempt)return 0;return Math.max(0,80*60000-(Date.now()-new Date(state.attempt.started_at).getTime()));}
@@ -196,9 +196,11 @@ function teacherLoginScreen(){
   $("#teacherPassword").onkeydown=e=>{if(e.key==="Enter")teacherLogin();};
 }
 async function teacherLogin(){
-  const pass=$("#teacherPassword")?.value||"";
+  const pass=$("#teacherPassword")?.value||"",button=$('[data-action="teacher-login"]');
+  if(button){button.disabled=true;button.classList.add("is-loading");button.textContent="Signing in…";}
   try{const d=await api("teacher_login",{password:pass});state.teacherToken=d.token;sessionStorage.setItem("midsem_y1_teacher_token",d.token);await loadTeacherData();}
   catch(e){const el=$("#teacherError");if(el)el.innerHTML='<div class="error">'+esc(e.message)+'</div>';}
+  finally{if(button&&button.isConnected){button.disabled=false;button.classList.remove("is-loading");button.textContent="Sign in";}}
 }
 async function loadTeacherData(){
   try{const d=await api("teacher_data",{token:state.teacherToken});state.teacherData=d;updateSettings(d.settings);renderTeacher();}
