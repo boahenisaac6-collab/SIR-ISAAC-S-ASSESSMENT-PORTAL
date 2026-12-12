@@ -358,3 +358,13 @@ body[data-page="test"] .q-nav{
   body[data-page="test"] .q-grid{gap:5px}
   body[data-page="test"] .q-grid button{height:36px}
 }
+
+
+/* Admin-only individual student reset/delete confirmation */
+.btn-danger{background:#b42318!important;color:#fff!important;border-color:#b42318!important}
+.student-action-overlay{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:18px}
+.student-action-card{width:min(100%,460px);background:#fff;color:#172033;border-radius:16px;padding:22px;box-shadow:0 20px 70px rgba(0,0,0,.28)}
+.student-action-card h3{margin:0 0 12px;font-size:1.2rem}
+.student-action-card p{line-height:1.55;margin:10px 0;color:#344054}
+.student-action-card .actions{justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.student-action-card button{min-height:42px}
