@@ -198,7 +198,7 @@ textarea.in{min-height:110px;font-family:ui-monospace,Consolas,monospace;font-si
 @media (min-width:700px){.wrap,.qwrap{padding-left:20px;padding-right:20px}.stem{font-size:17.5px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* ---------- print ---------- */
-@media print{body.printing>*:not(#printArea){display:none!important}body.printing #printArea{display:block!important}html,body.printing{background:#fff!important;color:#000}}
+@media print{body.printing>*:not(#printRoot){display:none!important}body.printing #printRoot{display:block!important}html,body.printing{background:#fff!important;color:#000}}
 .pp{font-family:"Times New Roman",Georgia,serif;color:#000;font-size:12pt}
 .pp .ph{display:flex;align-items:center;gap:12px;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px}.pp .ph img{width:56px;height:56px}
 .pp .ph .t{flex:1;text-align:center}.pp .ph .t b{display:block;font-size:14pt;letter-spacing:.5px}.pp .ph .t span{display:block;font-size:11pt}
