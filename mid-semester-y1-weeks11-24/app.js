@@ -383,11 +383,10 @@ main.addEventListener("change",e=>{
 main.addEventListener("input",e=>{if(e.target.id==="nameSearch")renderNameList();});
 document.querySelector(".topbar [data-top=teacher]").addEventListener("click",()=>teacherLoginScreen());
 async function init(){
-  // Render the landing page immediately; load the large question bank in the background.
+  // Keep the landing page light. Load the large question bank only when a student or teacher needs it.
   home();
-  const dataReady=ensureData();dataReady.catch(()=>{});
-  if(state.teacherToken){await dataReady;await loadTeacherData();return;}
-  if(state.token&&state.student){await dataReady;await continueStudent();return;}
+  if(state.teacherToken){try{await ensureData();await loadTeacherData();}catch(e){toast(e.message,"error");}return;}
+  if(state.token&&state.student){try{await ensureData();await continueStudent();}catch(e){toast(e.message,"error");}return;}
 }
 init();
 })();
