@@ -13,7 +13,7 @@ const state = {
   attempt:null, result:null, answerKey:null, settings:{exam_open:false,release_scores:false,release_scripts:false},
   qIndex:0, answers:"----------------------------------------", flagged:[],
   viewed:new Set(), timerId:null, saveTimer:null, teacherToken:sessionStorage.getItem("midsem_y1_teacher_token") || "",
-  teacherData:null, filterSubject:"m", filterClass:""
+  teacherData:null, filterSubject:"m", filterClass:"", pendingStudentAction:null
 };
 const letters="ABCD";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -205,12 +205,34 @@ function renderTeacher(){
   const d=state.teacherData,submitted=d.attempts.filter(a=>a.status==="submitted").length,active=d.attempts.filter(a=>a.status==="in_progress").length;
   const roster=d.roster.filter(x=>x.subject===state.filterSubject&&(!state.filterClass||x.class_name===state.filterClass));
   const L=filteredAttempts();
+  const registered=d.students.filter(s=>s.subject===state.filterSubject&&(!state.filterClass||s.class_name===state.filterClass));
   main.innerHTML='<section class="panel"><div class="exam-head"><div><div class="small muted">ADMINISTRATION</div><h2 style="margin:4px 0">Teacher dashboard</h2></div><div class="actions" style="margin:0"><button class="btn ghost smallbtn" data-action="teacher-refresh">Refresh</button><button class="btn ghost smallbtn" data-action="teacher-logout">Log out</button></div></div><div class="info-grid" style="margin-top:14px"><div class="info-box"><b>'+submitted+'</b><span>Submitted scripts</span></div><div class="info-box"><b>'+active+'</b><span>In-progress tests</span></div><div class="info-box"><b>'+roster.length+'</b><span>Students on register</span></div></div></section>'+
   '<section class="panel"><h3>Examination controls</h3><p class="small muted">These settings apply to every student on every device. Changes take effect immediately.</p>'+settingRow("exam_open","Open / close the test","When OFF, students cannot start a new attempt. Students already writing may finish or continue saving until their time expires.")+settingRow("release_scores","Allow students to view their scores","Students can see their score out of 40, score out of 20 and topic analysis.")+settingRow("release_scripts","Allow students to view and print marked scripts","Students can view correct answers, worked solutions and print their marked scripts.")+'</section>'+
   '<section class="panel"><div class="exam-head"><div><h3>Student submissions</h3><p class="small muted">Filter, inspect and print results from the central database.</p></div></div><div class="field-row"><div><label>Subject</label><select id="filterSubject"><option value="m" '+(state.filterSubject==="m"?"selected":"")+'>Mathematics</option><option value="am" '+(state.filterSubject==="am"?"selected":"")+'>Additional Mathematics</option></select></div><div><label>Class</label><select id="filterClass"><option value="">All classes</option>'+DATA.classes[state.filterSubject].map(c=>'<option value="'+esc(c)+'" '+(state.filterClass===c?"selected":"")+'>'+esc(c)+'</option>').join("")+'</select></div></div><div class="actions"><button class="btn smallbtn" data-action="print-sheet">Print score sheet</button><button class="btn gold smallbtn" data-action="print-all-scripts">Print marked scripts (all shown)</button><button class="btn ghost smallbtn" data-action="export-csv">Export CSV</button><button class="btn ghost smallbtn" data-action="print-missing">Print not-yet-submitted list</button></div><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>#</th><th>Student</th><th>Class</th><th>Telephone</th><th>Status</th><th>Score /40</th><th></th></tr></thead><tbody>'+L.map((a,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(a.full_name)+'</b></td><td>'+esc(a.class_name)+'</td><td>'+esc(a.student_phone)+'</td><td><span class="status '+(a.status==="submitted"?"ok":"wait")+'">'+(a.status==="submitted"?"Submitted":"In progress")+'</span></td><td>'+(a.status==="submitted"?a.score:"—")+'</td><td>'+(a.status==="submitted"?'<button class="btn ghost smallbtn" data-action="print-one" data-phone="'+esc(a.student_phone)+'">Print script</button>':"")+'</td></tr>').join("")+'</tbody></table></div><p class="small muted">'+L.length+' registered attempts shown. Students without an attempt are listed below.</p></section>'+
-  '<section class="panel"><h3>Teacher print resources</h3><div class="grid2"><div><b>Mathematics</b><div class="actions"><button class="btn ghost smallbtn" data-action="paper" data-subject="m">Question paper</button><button class="btn ghost smallbtn" data-action="key" data-subject="m">Answer key + solutions</button></div></div><div><b>Additional Mathematics</b><div class="actions"><button class="btn ghost smallbtn" data-action="paper" data-subject="am">Question paper</button><button class="btn ghost smallbtn" data-action="key" data-subject="am">Answer key + solutions</button></div></div></div></section>';
+  '<section class="panel"><div class="exam-head"><div><h3>Manage individual student attempts</h3><p class="small muted">Reset or delete one student's attempt without affecting other students.</p></div></div><div class="table-wrap"><table><thead><tr><th>Student</th><th>Class</th><th>Telephone</th><th>Attempt</th><th>Score /40</th><th>Admin actions</th></tr></thead><tbody>'+registered.map(s=>{const a=d.attempts.find(x=>x.student_phone===s.phone);return '<tr><td><b>'+esc(s.full_name)+'</b></td><td>'+esc(s.class_name)+'</td><td>'+esc(s.phone)+'</td><td>'+(a?(a.status==="submitted"?"Submitted":"In progress"):"Not started")+'</td><td>'+(a&&a.status==="submitted"?a.score:"—")+'</td><td><div class="actions" style="margin:0;gap:6px"><button class="btn ghost smallbtn" data-action="manage-student" data-mode="reset" data-phone="'+esc(s.phone)+'">Reset</button><button class="btn smallbtn btn-danger" data-action="manage-student" data-mode="delete" data-phone="'+esc(s.phone)+'">Delete</button></div></td></tr>';}).join("")+'</tbody></table></div><p class="small muted">'+registered.length+' registered students in this filter. Reset clears the attempt but keeps the student registration. Delete removes the attempt and login registration; the class-register entry remains.</p></section>'+  '<section class="panel"><h3>Teacher print resources</h3><div class="grid2"><div><b>Mathematics</b><div class="actions"><button class="btn ghost smallbtn" data-action="paper" data-subject="m">Question paper</button><button class="btn ghost smallbtn" data-action="key" data-subject="m">Answer key + solutions</button></div></div><div><b>Additional Mathematics</b><div class="actions"><button class="btn ghost smallbtn" data-action="paper" data-subject="am">Question paper</button><button class="btn ghost smallbtn" data-action="key" data-subject="am">Answer key + solutions</button></div></div></div></section>';
   $("#filterSubject").onchange=e=>{state.filterSubject=e.target.value;state.filterClass="";renderTeacher();};
   $("#filterClass").onchange=e=>{state.filterClass=e.target.value;renderTeacher();};
+}
+function requestStudentAction(phone,mode){
+  const student=state.teacherData?.students?.find(s=>s.phone===phone);
+  if(!student)return;
+  state.pendingStudentAction={phone,mode};
+  const prior=main.querySelector(".student-action-overlay");if(prior)prior.remove();
+  const isReset=mode==="reset";
+  const overlay=document.createElement("div");
+  overlay.className="student-action-overlay";
+  overlay.innerHTML='<div class="student-action-card" role="dialog" aria-modal="true" aria-labelledby="studentActionTitle"><h3 id="studentActionTitle">'+(isReset?"Reset student attempt?":"Delete student attempt?")+'</h3><p><b>'+esc(student.full_name)+'</b> · '+esc(student.class_name)+'</p><p>'+(isReset?"All saved answers, the score and the current attempt will be cleared. The student's class-register entry stays, and the student must sign in again.":"The attempt and student login registration will be deleted. The student's name remains on the class register and the student can register again with the same details.")+'</p><div class="actions"><button class="btn ghost smallbtn" data-action="cancel-student-action">Cancel</button><button class="btn '+(isReset?'':'btn-danger')+' smallbtn" data-action="confirm-student-action">'+(isReset?"Yes, reset attempt":"Yes, delete record")+'</button></div></div>';
+  main.appendChild(overlay);
+}
+async function confirmStudentAction(){
+  const pending=state.pendingStudentAction;if(!pending)return;
+  const btn=main.querySelector('[data-action="confirm-student-action"]');if(btn)btn.disabled=true;
+  try{
+    const result=await api("teacher_manage_student",{token:state.teacherToken,phone:pending.phone,mode:pending.mode});
+    state.pendingStudentAction=null;
+    await loadTeacherData();
+    toast(result.message||(pending.mode==="reset"?"Student attempt reset.":"Student record deleted."));
+  }catch(err){if(btn)btn.disabled=false;toast(err.message||"The student action could not be completed.");}
 }
 function settingRow(key,title,desc){return '<div class="switch-row"><div><b>'+title+'</b><small>'+desc+'</small></div><label class="toggle"><input type="checkbox" data-setting="'+key+'" '+(state.settings[key]?"checked":"")+'><span></span></label></div>';}
 async function changeSetting(el){
@@ -280,6 +302,9 @@ main.addEventListener("click",async e=>{
     if(a==="print-paper"){printPaper(b.dataset.subject);return;}
     if(a==="print-key"){printKey(b.dataset.subject,true);return;}
     if(a==="print-one"){const attempt=state.teacherData.attempts.find(x=>x.student_phone===b.dataset.phone);if(attempt)printWrap(scriptHtml(attempt,state.teacherData.answer_key.filter(k=>k.subject===attempt.subject)));return;}
+    if(a==="manage-student"){requestStudentAction(b.dataset.phone,b.dataset.mode);return;}
+    if(a==="cancel-student-action"){state.pendingStudentAction=null;const modal=main.querySelector(".student-action-overlay");if(modal)modal.remove();return;}
+    if(a==="confirm-student-action"){await confirmStudentAction();return;}
   }catch(err){toast(err.message||"Something went wrong.");}
 });
 main.addEventListener("change",e=>{if(e.target.matches("[data-setting]"))changeSetting(e.target);});
