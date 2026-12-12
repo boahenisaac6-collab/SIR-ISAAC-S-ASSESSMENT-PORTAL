@@ -17,7 +17,7 @@ const state = {
 };
 const letters="ABCD";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function toast(t){const x=$("#toast");x.textContent=t;x.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>x.classList.remove("show"),3200);}
+function toast(t,type="info"){const x=$("#toast");x.textContent=t;x.dataset.type=type;x.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>x.classList.remove("show"),3200);}
 function setPage(p){state.page=p;document.body.dataset.page=p;document.documentElement.dataset.page=p;window.scrollTo(0,0);}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 async function api(action,payload={}){
