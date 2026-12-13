@@ -492,3 +492,8 @@ body[data-page="home"] #main>.panel{border-radius:20px}
 @keyframes studentStatusGreen{0%,100%{box-shadow:0 0 0 0 rgba(22,163,74,.08)}50%{box-shadow:0 0 0 5px rgba(22,163,74,.12)}}
 @keyframes studentStatusDot{0%{box-shadow:0 0 0 0 currentColor;opacity:1}70%{box-shadow:0 0 0 7px transparent;opacity:.75}100%{box-shadow:0 0 0 0 transparent;opacity:1}}
 @media(prefers-reduced-motion:reduce){.student-exam-status,.student-status-dot{animation:none!important}}
+
+
+/* Other Class registration option */
+#otherClassInput,#otherNameInput{margin-top:6px}
+[data-action="other-class"]{width:100%;text-align:left;white-space:normal;line-height:1.35}
