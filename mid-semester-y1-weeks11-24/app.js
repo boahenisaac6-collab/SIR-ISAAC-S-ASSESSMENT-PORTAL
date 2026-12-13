@@ -337,7 +337,7 @@ async function changeSetting(el){
   finally{if(el.isConnected)el.disabled=false;}
 }
 function printOtherClassRegister(){
-  const L=state.teacherData.students.filter(s=>s.is_other_class).sort((a,b)=>a.subject.localeCompare(b.subject)||a.full_name.localeCompare(b.full_name));
+  const L=state.teacherData.students.filter(s=>s.is_other_class).sort((a,b)=>a.subject.localeCompare(b.subject)||a.class_name.localeCompare(b.class_name)||a.full_name.localeCompare(b.full_name));
   if(!L.length)return toast("There are no Other Class registrations yet.");
   let out=schoolHead("MID-SEMESTER TEST · OTHER CLASS REGISTER")+'<h2>OTHER CLASS STUDENTS · ALL SUBJECTS</h2><p class="small muted">All students who selected “My class is not listed” in Mathematics or Additional Mathematics are printed together here. Their typed class names are retained for reference.</p><table><tr><th>#</th><th>Student name</th><th>Subject</th><th>Class entered</th><th>Telephone</th></tr>';
   L.forEach((s,i)=>{out+='<tr><td>'+(i+1)+'</td><td>'+esc(s.full_name)+'</td><td>'+DATA[s.subject].title+'</td><td>'+esc(s.class_name)+'</td><td>'+esc(s.phone)+'</td></tr>';});
