@@ -558,3 +558,8 @@ body[data-page="home"] #main>.panel{border-radius:20px}
 .name-empty>span{font-size:25px}.name-empty b{font-size:14px;color:#334155}.name-empty small{font-size:12px;line-height:1.45;max-width:250px}
 @media(min-width:560px){.name-option-grid{grid-template-columns:1fr 1fr}.name-list .name-option{min-height:54px}}
 @media(prefers-reduced-motion:reduce){.name-list .name-option{transition:none}}
+
+
+/* Other Class: capture the student's actual class clearly */
+#otherClassNameInput{margin-top:6px;border:1.7px solid #c7d2fe!important;background:#f8faff!important;border-radius:13px;padding:12px 14px;min-height:49px;width:100%;font-size:16px;color:#172033}
+#otherClassNameInput:focus{background:#fff!important;border-color:#6366f1!important;box-shadow:0 0 0 4px rgba(99,102,241,.12)!important}
