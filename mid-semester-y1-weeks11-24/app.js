@@ -19,13 +19,13 @@ const state = {
   student:JSON.parse(localStorage.getItem("midsem_y1_student") || "null"),
   attempt:null, result:null, answerKey:null, settings:{exam_open:false,release_scores:false,release_scripts:false},
   qIndex:0, answers:"----------------------------------------", flagged:[],
-  viewed:new Set(), timerId:null, saveTimer:null, teacherToken:sessionStorage.getItem("midsem_y1_teacher_token") || "",
+  viewed:new Set(), timerId:null, saveTimer:null, statusPollId:null, statusBusy:false, teacherToken:sessionStorage.getItem("midsem_y1_teacher_token") || "",
   teacherData:null, filterSubject:"m", filterClass:"", selectedStudents:[], pendingStudentAction:null, confirmSubmit:false, finalSubmitConfirm:false, submitting:false
 };
 const letters="ABCD";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function toast(t,type="info"){const x=$("#toast");x.textContent=t;x.dataset.type=type;x.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>x.classList.remove("show"),3200);}
-function setPage(p){state.page=p;document.body.dataset.page=p;document.documentElement.dataset.page=p;window.scrollTo(0,0);}
+function setPage(p){state.page=p;document.body.dataset.page=p;document.documentElement.dataset.page=p;window.scrollTo(0,0);const studentPages=["home","register","notes"];if(studentPages.includes(p)){if(!state.statusPollId)state.statusPollId=setInterval(()=>{if(studentPages.includes(state.page))refreshStudentExamStatus();},12000);}else if(state.statusPollId){clearInterval(state.statusPollId);state.statusPollId=null;}}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 async function api(action,payload={}){
   const controller=new AbortController();
@@ -42,19 +42,34 @@ async function api(action,payload={}){
   }finally{clearTimeout(timeout);}
 }
 function updateSettings(s){if(s)state.settings=s;}
+function examStatusMarkup(){return '<section id="studentExamStatus" class="student-exam-status is-closed" role="status" aria-live="polite"><div class="student-status-kicker">LIVE EXAMINATION STATUS</div><div class="student-status-title"><span class="student-status-dot"></span><strong>QUIZ IS CURRENTLY OFF</strong></div><p>The quiz is locked by your teacher. You can continue practising the available learning materials while you wait for your teacher to unlock it.</p></section>';}
+function paintStudentExamStatus(){
+  const open=!!state.settings.exam_open,el=$("#studentExamStatus");
+  if(el){el.dataset.loaded="1";el.className="student-exam-status "+(open?"is-open":"is-closed");el.innerHTML='<div class="student-status-kicker">LIVE EXAMINATION STATUS</div><div class="student-status-title"><span class="student-status-dot"></span><strong>'+(open?"QUIZ IS NOW ACTIVE!":"QUIZ IS CURRENTLY OFF")+'</strong></div><p>'+(open?"Your teacher has unlocked the quiz. You may now proceed to take your examination.":"The quiz is locked by your teacher. You can continue practising the available learning materials while you wait for your teacher to unlock it.")+'</p>';}
+  const legacy=$("#examStatus");if(legacy)legacy.innerHTML=open?'<span class="status ok">TEST OPEN</span> Students may begin.':'<span class="status wait">TEST CLOSED</span> The teacher has not opened the test yet.';
+  checkNotes();
+}
+async function refreshStudentExamStatus(){
+  if(state.statusBusy||!["home","register","notes"].includes(state.page))return;
+  state.statusBusy=true;
+  try{const d=await api("config");updateSettings(d.settings);paintStudentExamStatus();}
+  catch(e){const el=$("#studentExamStatus");if(el&&!el.dataset.loaded){const p=el.querySelector("p");if(p)p.textContent="Unable to check the quiz status right now. You can continue reviewing the materials; please check your connection.";}}
+  finally{state.statusBusy=false;}
+}
 function studentPayload(){return {phone:state.student.phone,token:state.token};}
 function home(){
   setPage("home");
   main.innerHTML='<section class="hero"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%20160%22%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20rx%3D%2228%22%20fill%3D%22%23172554%22%2F%3E%3Cpath%20d%3D%22M80%2012%20138%2034v42c0%2038-25%2061-58%2076C47%20137%2022%20114%2022%2076V34z%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M80%2027%20124%2044v31c0%2028-18%2048-44%2062-26-14-44-34-44-62V44z%22%20fill%3D%22%23d4a72c%22%2F%3E%3Ctext%20x%3D%2280%22%20y%3D%2291%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%22%20font-size%3D%2238%22%20font-weight%3D%22bold%22%20fill%3D%22%23172554%22%3EAM%3C%2Ftext%3E%3C%2Fsvg%3E" alt="School crest"><div class="eyebrow">Year 1 · Weeks 11–24</div><h1>Mid-Semester Test</h1><p>Mathematics and Additional Mathematics online assessment. You may review the topic notes before the test. Confirm that you have read or are familiar with the materials to proceed.</p><div class="pills"><span class="pill">40 questions</span><span class="pill">80 minutes</span><span class="pill">Automatic marking</span><span class="pill">Printable scripts</span></div></section>'+
   '<section class="panel"><h2>Student access</h2><p class="lead">Select your subject, class and name to begin. Use your own telephone number so you can return to your saved attempt and result.</p><div class="actions"><button class="btn" data-action="register-screen">Start / Continue</button>'+(state.token&&state.student?'<button class="btn secondary" data-action="continue">Continue my test / view result</button>':'')+'</div></section>'+
   '<section class="panel"><h3>Examination information</h3><div class="info-grid"><div class="info-box"><b>2</b><span>Subjects</span></div><div class="info-box"><b>40</b><span>Questions per subject</span></div><div class="info-box"><b>14</b><span>Topics to review</span></div></div><p class="small muted" style="margin-top:12px">Questions and options are shuffled for each student. Your answers are saved online as you work. Do not close the browser unless you intend to pause and continue later.</p><p id="examStatus" class="small muted">Checking examination availability…</p></section>';
-  if(!state.token&&!state.teacherToken)api("config").then(d=>{updateSettings(d.settings);const e=$("#examStatus");if(e)e.innerHTML=state.settings.exam_open?'<span class="status ok">TEST OPEN</span> Students may begin.':'<span class="status wait">TEST CLOSED</span> The teacher has not opened the test yet.';}).catch(()=>{const e=$("#examStatus");if(e)e.textContent="Connection unavailable. Check your internet connection and refresh.";});
+  const statusAnchor=$("#examStatus");if(statusAnchor)statusAnchor.outerHTML=examStatusMarkup();refreshStudentExamStatus();
 }
 function registerScreen(){
   setPage("register");
   if(!DATA.classes[state.subject])state.subject="m";
   if(!state.className||!DATA.classes[state.subject].includes(state.className))state.className=DATA.classes[state.subject][0];
   main.innerHTML='<section class="panel"><button class="btn ghost smallbtn" data-action="home">← Home</button><h2 style="margin-top:14px">Student registration</h2><p class="muted small">Choose the subject and class, select your name from the register and enter your own telephone number.</p><label>Subject</label><div class="grid2"><button class="subject-card '+(state.subject==="m"?"selected":"")+'" data-action="subject" data-subject="m"><b>Mathematics</b><span>40 objective questions</span></button><button class="subject-card '+(state.subject==="am"?"selected":"")+'" data-action="subject" data-subject="am"><b>Additional Mathematics</b><span>40 objective questions</span></button></div><div class="field-row"><div><label for="regClass">Class</label><select id="regClass">'+DATA.classes[state.subject].map(c=>'<option value="'+esc(c)+'" '+(c===state.className?"selected":"")+'>'+esc(c)+'</option>').join("")+'</select></div><div><label for="phoneInput">Telephone number</label><input id="phoneInput" inputmode="numeric" maxlength="10" placeholder="e.g. 0241234567" value="'+esc(state.phone)+'"></div></div><label for="nameSearch">Find your name on the class register</label><input id="nameSearch" placeholder="Type your surname or other name"><div id="nameList" class="name-list"></div><p id="pickedName" class="small muted">'+(state.studentName?"Selected: "+esc(state.studentName):"No student selected yet.")+'</p><div id="regError"></div><div class="actions"><button class="btn" data-action="register" '+(!state.studentName?"disabled":"")+'>Continue to materials</button></div><p class="small muted">A telephone number can be registered to only one student for this test. Keep using the same name, class and number when you return.</p></section>';
+  const regHeading=main.querySelector("h2");if(regHeading)regHeading.insertAdjacentHTML("afterend",examStatusMarkup());refreshStudentExamStatus();
   $("#regClass").onchange=e=>{state.className=e.target.value;state.studentName="";renderNameList();$("#pickedName").textContent="No student selected yet.";const b=$('[data-action="register"]');if(b)b.disabled=true;};
   $("#nameSearch").oninput=renderNameList;
   $("#phoneInput").oninput=e=>{state.phone=e.target.value.replace(/\D/g,"").slice(0,10);e.target.value=state.phone;};
@@ -95,11 +110,17 @@ function renderNotes(){
   setPage("notes");state.viewed=new Set();
   const T=DATA[state.student.subject];
   main.innerHTML='<section class="panel"><div class="small muted">'+esc(state.student.full_name)+' · '+esc(state.student.class_name)+' · '+T.title+'</div><h2 style="margin-top:8px">Topic materials (optional review)</h2><p class="lead">You may read these topic notes and worked examples if you need to revise. You do not have to open every topic. When you are ready, tick the confirmation below to proceed.</p><div class="progress"><i id="notesProgress"></i></div><p id="notesCount" class="small muted">Optional review: 0 of 14 topics opened</p><div class="note-list">'+T.notes.map((n,i)=>'<details data-week="'+n.w+'"><summary><span class="week-tag">Week '+n.w+'</span><span>'+esc(n.t)+'</span></summary><div class="note-body"><ul>'+n.p.map(x=>'<li>'+x+'</li>').join("")+'</ul><div class="example"><strong>WORKED EXAMPLE</strong><div>'+n.ex[0]+'</div>'+n.ex.slice(1).map(x=>'<div style="margin-top:5px">'+x+'</div>').join("")+'</div></div></details>').join("")+'</div><label style="display:flex;align-items:center;gap:9px"><input id="notesConfirm" type="checkbox" style="width:18px;height:18px"> I confirm that I have read the materials or I am already familiar with the content, and I am ready to start the test.</label><p class="small muted" id="examAvailability">The test will check whether your teacher has opened it when you press Start.</p><div class="actions"><button class="btn" id="beginBtn" data-action="begin-exam" disabled>Start the test</button><button class="btn ghost" data-action="home">Exit</button></div></section>';
+  const notesHeading=main.querySelector("h2");if(notesHeading)notesHeading.insertAdjacentHTML("afterend",examStatusMarkup());refreshStudentExamStatus();
   const details=[...main.querySelectorAll("details[data-week]")];
   details.forEach(d=>d.addEventListener("toggle",()=>{if(d.open){state.viewed.add(d.dataset.week);const n=$("#notesCount"),p=$("#notesProgress");if(n)n.textContent="Optional review: "+state.viewed.size+" of 14 topics opened";if(p)p.style.width=(state.viewed.size/14*100)+"%";checkNotes();}}));
   $("#notesConfirm").onchange=checkNotes;
 }
-function checkNotes(){const b=$("#beginBtn");if(b)b.disabled=!$("#notesConfirm")?.checked;}
+function checkNotes(){
+  const b=$("#beginBtn"),open=!!state.settings.exam_open,confirmed=!!$("#notesConfirm")?.checked;
+  if(b){b.disabled=!(open&&confirmed);b.textContent=open?"Start the test":"Waiting for teacher to unlock";}
+  const availability=$("#examAvailability");
+  if(availability)availability.textContent=open?"The quiz is open. Once you have confirmed your review, you may start the examination.":"The quiz is currently off. You can continue practising these materials. The Start button will become available when your teacher unlocks the quiz.";
+}
 async function beginExam(){
   const b=$("#beginBtn");
   if(!b||b.disabled||b.dataset.busy==="1")return;
