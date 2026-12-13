@@ -73,7 +73,7 @@ function registerScreen(){
   $("#regClass").onchange=e=>{state.className=e.target.value;state.studentName="";renderNameList();$("#pickedName").textContent="No student selected yet.";const b=$('[data-action="register"]');if(b)b.disabled=true;};
   $("#nameSearch")&&($("#nameSearch").oninput=renderNameList);
   $("#otherClassInput")&&($("#otherClassInput").oninput=e=>{state.otherClassName=e.target.value;});
-  $("#otherNameInput")&&($("#otherNameInput").oninput=e=>{state.studentName=e.target.value;});
+  $("#otherNameInput")&&($("#otherNameInput").oninput=e=>{state.studentName=e.target.value;const b=$('[data-action="register"]');if(b)b.disabled=!state.studentName.trim();});
   $("#phoneInput").oninput=e=>{state.phone=e.target.value.replace(/\D/g,"").slice(0,10);e.target.value=state.phone;};
   renderNameList();
 }
