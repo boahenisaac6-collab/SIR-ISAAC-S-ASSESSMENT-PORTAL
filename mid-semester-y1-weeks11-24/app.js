@@ -368,6 +368,7 @@ main.addEventListener("click",async e=>{
     if(a==="home"){home();return;}
     if(a==="register-screen"){await ensureData();state.studentName="";state.phone="";registerScreen();return;}
     if(a==="subject"){state.subject=b.dataset.subject;state.className=DATA.classes[state.subject][0];state.studentName="";state.otherClassMode=false;state.otherClassName="";registerScreen();return;}
+    if(a==="official-class"){state.otherClassMode=false;state.className=DATA.classes[state.subject][0];state.studentName="";state.otherClassName="";registerScreen();return;}
      if(a==="other-class"){state.otherClassMode=!state.otherClassMode;state.className=state.otherClassMode?"":DATA.classes[state.subject][0];state.studentName="";state.otherClassName="";registerScreen();return;}
     if(a==="pick-name"){chooseName(b.dataset.name);return;}
     if(a==="register"){await registerStudent();return;}
