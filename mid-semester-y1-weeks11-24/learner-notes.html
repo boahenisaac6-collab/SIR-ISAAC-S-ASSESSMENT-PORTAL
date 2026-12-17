@@ -141,8 +141,8 @@ svg.fig{margin:10px auto}svg.fig .t{font-size:17px}
  </div>
 </section>
 
+<div class="bar" id="readerBar"><div class="in"><button type="button" class="ib" id="back" aria-label="Back to week list">‹</button><div class="tt"><small id="bWk">LEARNER MATERIALS</small><b id="bT">Choose a week to begin</b></div><select class="ib week-jump" id="weekJump" aria-label="Choose a week"><option value="">Choose week</option></select><button type="button" class="ib fs-toggle" id="fsToggle" aria-pressed="false">⛶ Full screen</button><button type="button" class="ib" id="fMinus" aria-label="Decrease text size">A−</button><button type="button" class="ib" id="fPlus" aria-label="Increase text size">A+</button></div><div class="rbar"><i id="rBar"></i></div></div>
 <section class="screen" id="scTopic">
- <div class="bar"><div class="in"><button type="button" class="ib" id="back">‹</button><div class="tt"><small id="bWk"></small><b id="bT"></b></div><select class="ib week-jump" id="weekJump" aria-label="Choose a week"></select><button type="button" class="ib" id="fMinus">A−</button><button type="button" class="ib" id="fPlus">A+</button></div><div class="rbar"><i id="rBar"></i></div></div>
  <div class="wrap" id="tBody"></div>
 </section>
 <button type="button" class="top" id="toTop">↑</button>
@@ -163,16 +163,18 @@ setFs(FS);
 var tT;function msg(t){var e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tT);tT=setTimeout(function(){e.classList.remove('on');},2200);}
 function show(id){$$('.screen').forEach(function(x){x.classList.toggle('on',x.id===id);});window.scrollTo(0,0);}
 function home(){
- $$('#subj button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-s')===SUBJ);});
+ $('#bWk').textContent='LEARNER MATERIALS';$('#bT').textContent='Choose a week to begin';syncWeekJump(null);
+ $('#subj button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-s')===SUBJ);});
  var L=G[SUBJ],d=DONE[SUBJ]||{},n=L.filter(function(t){return d[t.w];}).length;
  $('#pTxt').textContent=n+' of '+L.length+' topics studied'+(n===L.length?' 🎉 Well done!':'');$('#pBar').style.width=(n/L.length*100)+'%';
  $('#tList').innerHTML=L.map(function(t,i){return '<button type="button" class="tbtn'+(d[t.w]?' done':'')+'" data-i="'+i+'"><span class="wk"><small>WEEK</small><b>'+t.w+'</b></span><span class="tx"><b>'+t.t+'</b><span>'+t.ex.length+' worked examples · '+t.prac.length+' practice questions</span></span><span class="st">'+(d[t.w]?'✔':'›')+'</span></button>';}).join('');
  $$('.tbtn').forEach(function(b){b.onclick=function(){openTopic(+b.getAttribute('data-i'));};});
 }
+function syncWeekJump(selected){var weekJump=$('#weekJump');if(!weekJump)return;weekJump.innerHTML='<option value="">Choose week</option>'+G[SUBJ].map(function(item,j){return '<option value="'+j+'" '+(j===selected?'selected':'')+'>Week '+item.w+'</option>';}).join('');weekJump.value=selected==null?'':String(selected);}
 function openTopic(i){
  CUR=i;var L=G[SUBJ],t=L[i],d=DONE[SUBJ]||{};
  $('#bWk').textContent=TITLE[SUBJ]+' · Week '+t.w+' ('+(i+1)+' of '+L.length+')';$('#bT').textContent=t.t;
- var weekJump=$('#weekJump');if(weekJump){weekJump.innerHTML=L.map(function(item,j){return '<option value="'+j+'" '+(j===i?'selected':'')+'>Week '+item.w+'</option>';}).join('');weekJump.onchange=function(){openTopic(+weekJump.value);};}
+ syncWeekJump(i);
  var h='<div class="pm">📝 PRACTICE MATERIAL · Study before your Mid-Semester Test</div>'+
   '<div class="thead"><span class="chip">Week '+t.w+' · '+TITLE[SUBJ]+'</span><h2>'+t.t+'</h2><div class="toc"><a href="#s1">Explanation</a><a href="#s2">Key ideas</a><a href="#s3">Worked examples</a><a href="#s4">Mistakes</a><a href="#s5">Practice</a></div></div>'+
   '<div class="sec s1" id="s1"><span class="n">1</span><h3>Explanation</h3></div><div class="card intro">'+t.intro+'</div>'+
@@ -193,7 +195,10 @@ function openTopic(i){
  $('#prev').onclick=function(){if(i>0)openTopic(i-1);};$('#next').onclick=function(){if(i<L.length-1)openTopic(i+1);};
 }
 $$('#subj button').forEach(function(b){b.onclick=function(){SUBJ=b.getAttribute('data-s');store('ln_subj',SUBJ);home();};});
-$('#back').onclick=function(){home();show('scHome');};
+$('#back').onclick=function(){if($('#scTopic').classList.contains('on')){home();show('scHome');}else{window.parent.postMessage({type:'midsem-notes-fullscreen',action:'exit'},'*');}};
+$('#weekJump').onchange=function(){if(this.value!=='')openTopic(+this.value);};
+$('#fsToggle').onclick=function(){var active=$('#fsToggle').getAttribute('aria-pressed')==='true';window.parent.postMessage({type:'midsem-notes-fullscreen',action:active?'exit':'enter'},'*');};
+window.addEventListener('message',function(e){if(!e.data||e.data.type!=='midsem-notes-fullscreen-state')return;var b=$('#fsToggle'),active=!!e.data.active;b.textContent=active?'↙ Exit full screen':'⛶ Full screen';b.setAttribute('aria-pressed',active?'true':'false');});
 $('#fPlus').onclick=function(){setFs(FS+1);};$('#fMinus').onclick=function(){setFs(FS-1);};
 window.addEventListener('scroll',function(){var on=$('#scTopic').classList.contains('on'),h=document.documentElement;$('#toTop').classList.toggle('on',on&&window.scrollY>600);
  if(on){var p=window.scrollY/Math.max(1,h.scrollHeight-h.clientHeight);$('#rBar').style.width=Math.min(100,p*100)+'%';}},{passive:true});
