@@ -20,12 +20,12 @@ const state = {
   attempt:null, result:null, answerKey:null, settings:{exam_open:false,release_scores:false,release_scripts:false},
   qIndex:0, answers:"----------------------------------------", flagged:[],
   viewed:new Set(), timerId:null, saveTimer:null, statusPollId:null, statusBusy:false, teacherToken:sessionStorage.getItem("midsem_y1_teacher_token") || "",
-  teacherData:null, filterSubject:"m", filterClass:"", selectedStudents:[], pendingStudentAction:null, confirmSubmit:false, finalSubmitConfirm:false, submitting:false
+  teacherData:null, teacherRenderSnapshot:null, filterSubject:"m", filterClass:"", selectedStudents:[], pendingStudentAction:null, confirmSubmit:false, finalSubmitConfirm:false, submitting:false
 };
 const letters="ABCD";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function toast(t,type="info"){const x=$("#toast");x.textContent=t;x.dataset.type=type;x.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>x.classList.remove("show"),3200);}
-function setPage(p){state.page=p;document.body.dataset.page=p;document.documentElement.dataset.page=p;window.scrollTo(0,0);const studentPages=["home","register","notes"];if(studentPages.includes(p)){if(!state.statusPollId)state.statusPollId=setInterval(()=>{if(studentPages.includes(state.page))refreshStudentExamStatus();},12000);}else if(state.statusPollId){clearInterval(state.statusPollId);state.statusPollId=null;}if(p==="teacher"){if(!state.teacherPollId)state.teacherPollId=setInterval(()=>{if(state.page==="teacher")loadTeacherData();},10000);}else if(state.teacherPollId){clearInterval(state.teacherPollId);state.teacherPollId=null;}}
+function setPage(p){const pageChanged=state.page!==p;state.page=p;document.body.dataset.page=p;document.documentElement.dataset.page=p;if(pageChanged)window.scrollTo(0,0);const studentPages=["home","register","notes"];if(studentPages.includes(p)){if(!state.statusPollId)state.statusPollId=setInterval(()=>{if(studentPages.includes(state.page))refreshStudentExamStatus();},12000);}else if(state.statusPollId){clearInterval(state.statusPollId);state.statusPollId=null;}if(p==="teacher"){if(!state.teacherPollId)state.teacherPollId=setInterval(()=>{if(state.page==="teacher")loadTeacherData();},10000);}else if(state.teacherPollId){clearInterval(state.teacherPollId);state.teacherPollId=null;}}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 async function api(action,payload={}){
   const controller=new AbortController();
@@ -268,7 +268,7 @@ async function teacherLogin(){
 async function loadTeacherData(){
   if(state.teacherBusy)return;
   state.teacherBusy=true;
-  try{const d=await api("teacher_data",{token:state.teacherToken});state.teacherData=d;updateSettings(d.settings);renderTeacher();}
+  try{const d=await api("teacher_data",{token:state.teacherToken});const snapshot=JSON.stringify(d);const changed=snapshot!==state.teacherRenderSnapshot;state.teacherData=d;updateSettings(d.settings);if(changed){state.teacherRenderSnapshot=snapshot;renderTeacher();}}
   catch(e){if(e.message.toLowerCase().includes("session")){toast(e.message);state.teacherToken="";sessionStorage.removeItem("midsem_y1_teacher_token");teacherLoginScreen();}}
   finally{state.teacherBusy=false;}
 }
@@ -277,6 +277,9 @@ function filteredAttempts(){
   return d.attempts.filter(a=>a.subject===state.filterSubject&&(state.filterClass==="__OTHER_CLASS__"?!!a.is_other_class:(!a.is_other_class&&(!state.filterClass||a.class_name===state.filterClass))));
 }
 function renderTeacher(){
+  const wasAlreadyOnTeacherPage=state.page==="teacher";
+  const previousWindowScroll=window.scrollY;
+  const previousPanelScroll=[...main.querySelectorAll(".table-wrap")].map((el,index)=>({index,top:el.scrollTop,left:el.scrollLeft}));
   setPage("teacher");
   const d=state.teacherData,L=filteredAttempts(),submitted=L.filter(a=>a.status==="submitted").length,active=L.filter(a=>a.status==="in_progress").length;
   const roster=d.roster.filter(x=>x.subject===state.filterSubject&&state.filterClass!=="__OTHER_CLASS__"&&(!state.filterClass||x.class_name===state.filterClass));
@@ -289,6 +292,7 @@ function renderTeacher(){
   '<section class="panel"><div class="exam-head"><div><h3>Manage student registrations and attempts</h3><p class="small muted">Select one or more students. Deleting a student also removes that student’s submitted or in-progress attempt.</p></div></div><div class="bulk-toolbar"><div><b>'+registered.length+' students in this filter</b><small><span id="selectedStudentCount">'+state.selectedStudents.filter(phone=>registered.some(s=>s.phone===phone)).length+'</span> selected</small></div><button class="btn btn-danger smallbtn" data-action="bulk-delete-students" '+(state.selectedStudents.some(phone=>registered.some(s=>s.phone===phone))?'':'disabled')+'>Delete selected students</button></div><div class="table-wrap"><table><thead><tr><th><input type="checkbox" data-select-all-students aria-label="Select all students" '+(registered.length>0&&registered.every(s=>state.selectedStudents.includes(s.phone))?'checked':'')+'></th><th>Student</th><th>Class</th><th>Telephone</th><th>Registered</th><th>Attempt</th><th>Score /40</th><th>Admin actions</th></tr></thead><tbody>'+registered.map(s=>{const a=d.attempts.find(x=>x.student_phone===s.phone);return '<tr><td><input type="checkbox" data-select-student="'+esc(s.phone)+'" aria-label="Select '+esc(s.full_name)+'" '+(state.selectedStudents.includes(s.phone)?'checked':'')+'></td><td><b>'+esc(s.full_name)+'</b></td><td>'+(s.is_other_class?'Other Class · '+esc(s.class_name):esc(s.class_name))+'</td><td>'+esc(s.phone)+'</td><td>'+new Date(s.created_at).toLocaleString()+'</td><td>'+(a?(a.status==="submitted"?"Submitted":"In progress"):"Not started")+'</td><td>'+(a&&a.status==="submitted"?a.score:"—")+'</td><td><div class="actions" style="margin:0;gap:6px"><button class="btn ghost smallbtn" data-action="manage-student" data-mode="reset" data-phone="'+esc(s.phone)+'">Reset</button><button class="btn smallbtn btn-danger" data-action="manage-student" data-mode="delete" data-phone="'+esc(s.phone)+'">Delete</button></div></td></tr>';}).join("")+'</tbody></table></div><p class="small muted">Reset clears one attempt but keeps the registration. Delete removes the registration and all associated attempt data; the official class-register entry remains.</p></section>'+  '<section class="panel"><h3>Teacher print resources</h3><div class="grid2"><div><b>Mathematics</b><div class="actions"><button class="btn ghost smallbtn" data-action="paper" data-subject="m">Question paper</button><button class="btn ghost smallbtn" data-action="key" data-subject="m">Answer key + solutions</button></div></div><div><b>Additional Mathematics</b><div class="actions"><button class="btn ghost smallbtn" data-action="paper" data-subject="am">Question paper</button><button class="btn ghost smallbtn" data-action="key" data-subject="am">Answer key + solutions</button></div></div></div></section>';
   $("#filterSubject").onchange=e=>{state.filterSubject=e.target.value;state.filterClass="";state.selectedStudents=[];renderTeacher();};
   $("#filterClass").onchange=e=>{state.filterClass=e.target.value;state.selectedStudents=[];renderTeacher();};
+  if(wasAlreadyOnTeacherPage){requestAnimationFrame(()=>{window.scrollTo(0,previousWindowScroll);const panels=main.querySelectorAll(".table-wrap");previousPanelScroll.forEach(saved=>{const el=panels[saved.index];if(el){el.scrollTop=saved.top;el.scrollLeft=saved.left;}});});}
 }
 function updateStudentSelectionUI(){
   const registered=state.teacherData?.students?.filter(s=>s.subject===state.filterSubject&&(!state.filterClass||s.class_name===state.filterClass))||[];
@@ -391,7 +395,7 @@ function exportCsv(){
   const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="mid-semester-"+state.filterSubject+"-results.csv";a.click();URL.revokeObjectURL(u);
 }
-async function teacherLogout(){try{await api("teacher_logout",{token:state.teacherToken});}catch(e){}state.teacherToken="";state.teacherData=null;sessionStorage.removeItem("midsem_y1_teacher_token");home();}
+async function teacherLogout(){try{await api("teacher_logout",{token:state.teacherToken});}catch(e){}state.teacherToken="";state.teacherData=null;state.teacherRenderSnapshot=null;sessionStorage.removeItem("midsem_y1_teacher_token");home();}
 main.addEventListener("click",async e=>{
   const b=e.target.closest("[data-action]");if(!b)return;
   const a=b.dataset.action;
