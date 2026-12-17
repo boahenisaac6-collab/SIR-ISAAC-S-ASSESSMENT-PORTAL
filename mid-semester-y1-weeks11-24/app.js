@@ -143,7 +143,7 @@ function renderNotes(){
   const T=DATA[state.student.subject];
   const alreadySubmitted=!!((state.result||state.attempt)&&((state.result||state.attempt).status==="submitted"));
   const notesUrl="./learner-notes.html?subject="+encodeURIComponent(state.student.subject)+"&locked=1";
-  main.innerHTML='<div class="notes-fullscreen"><iframe class="notes-reader" title="'+T.title+' learner notes for Weeks 11 to 24" src="'+notesUrl+'" loading="eager" referrerpolicy="same-origin"></iframe><div class="notes-dock">'+
+  main.innerHTML='<div class="notes-fullscreen"><iframe class="notes-reader" title="'+T.title+' learner notes for Weeks 11 to 24" src="'+notesUrl+'" loading="eager" allowfullscreen referrerpolicy="same-origin"></iframe><div class="notes-dock">'+
     '<div class="notes-dock-status">'+esc(state.student.full_name)+' · '+esc(state.student.class_name)+' <span id="examAvailability">'+(alreadySubmitted?'Test already submitted · You may continue studying.':'Review the materials, then confirm when you are ready.')+'</span></div>'+
     (alreadySubmitted?'<button class="btn ghost" data-action="home">Dashboard</button>':'<label class="notes-confirm"><input id="notesConfirm" type="checkbox"><span>I have reviewed the materials and am ready for the test.</span></label><div class="notes-dock-actions"><button class="btn ghost" data-action="home">Dashboard</button><button class="btn" id="beginBtn" data-action="begin-exam" disabled>Start the test</button></div>')+
     '</div></div>';
@@ -399,6 +399,21 @@ function exportCsv(){
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="mid-semester-"+state.filterSubject+"-results.csv";a.click();URL.revokeObjectURL(u);
 }
 async function teacherLogout(){try{await api("teacher_logout",{token:state.teacherToken});}catch(e){}state.teacherToken="";state.teacherData=null;state.teacherRenderSnapshot=null;sessionStorage.removeItem("midsem_y1_teacher_token");home();}
+window.addEventListener("message",async e=>{
+  if(!e.data||e.data.type!=="midsem-notes-fullscreen")return;
+  const shell=document.querySelector("body[data-page='notes'] .notes-fullscreen");
+  if(!shell)return;
+  try{
+    if(e.data.action==="enter"&&!document.fullscreenElement){
+      if(shell.requestFullscreen)await shell.requestFullscreen();
+      else toast("Full-screen mode is not supported by this browser.");
+    }else if(e.data.action==="exit"&&document.fullscreenElement){await document.exitFullscreen();}
+  }catch(err){toast("Unable to open full-screen mode. Please use your browser's full-screen option.");}
+});
+document.addEventListener("fullscreenchange",()=>{
+  const frame=document.querySelector(".notes-reader");
+  if(frame&&frame.contentWindow)frame.contentWindow.postMessage({type:"midsem-notes-fullscreen-state",active:!!document.fullscreenElement},"*");
+});
 main.addEventListener("click",async e=>{
   const b=e.target.closest("[data-action]");if(!b)return;
   const a=b.dataset.action;
