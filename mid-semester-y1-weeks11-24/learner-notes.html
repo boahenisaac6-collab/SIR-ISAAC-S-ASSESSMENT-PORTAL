@@ -166,7 +166,7 @@ var tT;function msg(t){var e=$('#toast');e.textContent=t;e.classList.add('on');c
 function show(id){$$('.screen').forEach(function(x){x.classList.toggle('on',x.id===id);});window.scrollTo(0,0);}
 function home(){
  $('#bWk').textContent='LEARNER MATERIALS';$('#bT').textContent='Choose a week to begin';syncWeekJump(null);
- $('#subj button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-s')===SUBJ);});
+ $$('#subj button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-s')===SUBJ);});
  var L=G[SUBJ],d=DONE[SUBJ]||{},n=L.filter(function(t){return d[t.w];}).length;
  $('#pTxt').textContent=n+' of '+L.length+' topics studied'+(n===L.length?' 🎉 Well done!':'');$('#pBar').style.width=(n/L.length*100)+'%';
  $('#tList').innerHTML=L.map(function(t,i){return '<button type="button" class="tbtn'+(d[t.w]?' done':'')+'" data-i="'+i+'"><span class="wk"><small>WEEK</small><b>'+t.w+'</b></span><span class="tx"><b>'+t.t+'</b><span>'+t.ex.length+' worked examples · '+t.prac.length+' practice questions</span></span><span class="st">'+(d[t.w]?'✔':'›')+'</span></button>';}).join('');
