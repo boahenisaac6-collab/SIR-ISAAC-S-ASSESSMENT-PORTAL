@@ -102,7 +102,7 @@ function renderNameList(){
   const el=$("#nameList");if(!el)return;
   const q=($("#nameSearch")?.value||"").trim().toUpperCase();
   const names=(DATA.lists[state.className]||[]).filter(n=>!q||q.split(/\s+/).every(w=>n.includes(w)));
-  const visible=names.slice(0,100);
+  const visible=names;
   el.innerHTML='<div class="name-list-top"><b>'+names.length+' student'+(names.length===1?'':'s')+' found</b><span>Tap your name to select</span></div>'+
     (visible.length?'<div class="name-option-grid">'+visible.map((n,i)=>'<button type="button" class="name-option '+(n===state.studentName?'selected':'')+'" data-action="pick-name" data-name="'+esc(n)+'"><span class="name-avatar avatar-'+(i%6)+'">'+esc(n.split(/\s+/).slice(0,2).map(x=>x.charAt(0)).join(''))+'</span><span class="name-option-text">'+esc(n)+'</span><span class="name-option-check">'+(n===state.studentName?'✓':'›')+'</span></button>').join('')+'</div>':'<div class="name-empty"><span>🔎</span><b>No matching student found</b><small>Check the spelling or clear your search to see the full class register.</small></div>')+
     (names.length>100?'<div class="small muted">Type more letters to narrow the list.</div>':'');
