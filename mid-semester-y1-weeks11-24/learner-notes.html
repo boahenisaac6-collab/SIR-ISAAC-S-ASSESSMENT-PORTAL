@@ -145,8 +145,10 @@ svg.fig{margin:10px auto}svg.fig .t{font-size:17px}
 'use strict';
 var G=window.__G,$=function(s){return document.querySelector(s)},$$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
 function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
-var SUBJ=store('ln_subj')||'m',DONE=store('ln_done')||{m:{},am:{}},FS=store('ln_fs')||16,CUR=0;
+var params=new URLSearchParams(window.location.search),LOCKED_SUBJECT=(params.get('locked')==='1'&&['m','am'].indexOf(params.get('subject'))>=0)?params.get('subject'):null;
+var SUBJ=LOCKED_SUBJECT||store('ln_subj')||'m',DONE=store('ln_done')||{m:{},am:{}},FS=store('ln_fs')||16,CUR=0;
 var TITLE={m:'Mathematics',am:'Additional Mathematics'};
+if(LOCKED_SUBJECT)$('#subj').style.display='none';
 function setFs(v){FS=Math.max(13,Math.min(22,v));document.documentElement.style.setProperty('--fs',FS+'px');store('ln_fs',FS);}
 setFs(FS);
 var tT;function msg(t){var e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tT);tT=setTimeout(function(){e.classList.remove('on');},2200);}
