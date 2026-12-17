@@ -741,3 +741,10 @@ body[data-page="notes"] #studentExamStatus{display:none!important}
  body[data-page="notes"] .notes-dock-actions{grid-column:1;grid-row:3;justify-content:stretch}
  body[data-page="notes"] .notes-dock-actions .btn{flex:1}
 }
+
+
+/* Minimal top navigation and true browser full-screen learner reading mode */
+body[data-page="notes"] .notes-reader{min-height:0!important}
+body[data-page="notes"] .notes-fullscreen:fullscreen{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;z-index:99999!important;background:#fff!important}
+body[data-page="notes"] .notes-fullscreen:fullscreen .notes-reader{flex:1 1 auto!important;width:100%!important;height:100%!important;min-height:0!important}
+body[data-page="notes"] .notes-fullscreen:fullscreen .notes-dock{display:none!important}
