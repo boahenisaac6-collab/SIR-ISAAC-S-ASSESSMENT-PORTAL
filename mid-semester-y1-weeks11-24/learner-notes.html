@@ -107,6 +107,15 @@ svg.fig{margin:10px auto}svg.fig .t{font-size:17px}
 @media (min-width:760px){.wrap{padding-left:20px;padding-right:20px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+
+<style>
+/* Compact, always-visible week selector in the reading toolbar */
+.week-jump{max-width:104px;min-width:82px;padding:6px 7px!important;color:#fff;background:rgba(255,255,255,.18)!important;border:1.5px solid rgba(255,255,255,.45)!important;border-radius:10px;font-size:12px!important;font-weight:800}
+.week-jump option{color:#172033;background:#fff}
+.bar .in{gap:7px}
+@media(max-width:430px){.bar .in{padding:8px 7px;gap:5px}.bar .tt small{font-size:10px}.bar .tt b{font-size:12px}.week-jump{min-width:76px;max-width:82px;font-size:11px!important;padding:6px 4px!important}.ib{min-width:32px;padding:6px 7px;font-size:12px}}
+</style>
+
 </head>
 <body>
 <section class="screen on" id="scHome">
@@ -194,10 +203,3 @@ home();
 </script>
 </body>
 </html>
-<style>
-/* Compact, always-visible week selector in the reading toolbar */
-.week-jump{max-width:104px;min-width:82px;padding:6px 7px!important;color:#fff;background:rgba(255,255,255,.18)!important;border:1.5px solid rgba(255,255,255,.45)!important;border-radius:10px;font-size:12px!important;font-weight:800}
-.week-jump option{color:#172033;background:#fff}
-.bar .in{gap:7px}
-@media(max-width:430px){.bar .in{padding:8px 7px;gap:5px}.bar .tt small{font-size:10px}.bar .tt b{font-size:12px}.week-jump{min-width:76px;max-width:82px;font-size:11px!important;padding:6px 4px!important}.ib{min-width:32px;padding:6px 7px;font-size:12px}}
-</style>
