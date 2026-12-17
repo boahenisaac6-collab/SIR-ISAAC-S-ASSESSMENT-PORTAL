@@ -748,3 +748,29 @@ body[data-page="notes"] .notes-reader{min-height:0!important}
 body[data-page="notes"] .notes-fullscreen:fullscreen{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;z-index:99999!important;background:#fff!important}
 body[data-page="notes"] .notes-fullscreen:fullscreen .notes-reader{flex:1 1 auto!important;width:100%!important;height:100%!important;min-height:0!important}
 body[data-page="notes"] .notes-fullscreen:fullscreen .notes-dock{display:none!important}
+
+
+/* Learner materials: keep the school banner from covering the reader toolbar.
+   The reader is a full-height workspace; its own topic bar stays at the top. */
+body[data-page="notes"]{overflow:hidden!important}
+body[data-page="notes"] .topbar,
+body[data-page="notes"] .footer{display:none!important}
+body[data-page="notes"] #app{height:100dvh!important;min-height:100dvh!important}
+body[data-page="notes"] #main{
+  position:relative!important;
+  width:100%!important;max-width:none!important;
+  height:100dvh!important;min-height:100dvh!important;
+  margin:0!important;padding:0!important;flex:1 1 auto!important;
+  overflow:hidden!important;
+}
+body[data-page="notes"] .notes-fullscreen{
+  position:relative!important;inset:auto!important;
+  display:flex!important;flex-direction:column!important;
+  width:100%!important;height:100dvh!important;min-height:0!important;
+  overflow:hidden!important;background:#fff!important;
+}
+body[data-page="notes"] .notes-reader{
+  display:block!important;flex:1 1 auto!important;
+  width:100%!important;height:100%!important;min-height:0!important;
+  max-height:none!important;border:0!important;
+}
