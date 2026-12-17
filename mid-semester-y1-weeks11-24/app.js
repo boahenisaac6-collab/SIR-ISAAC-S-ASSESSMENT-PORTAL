@@ -399,21 +399,6 @@ function exportCsv(){
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="mid-semester-"+state.filterSubject+"-results.csv";a.click();URL.revokeObjectURL(u);
 }
 async function teacherLogout(){try{await api("teacher_logout",{token:state.teacherToken});}catch(e){}state.teacherToken="";state.teacherData=null;state.teacherRenderSnapshot=null;sessionStorage.removeItem("midsem_y1_teacher_token");home();}
-window.addEventListener("message",async e=>{
-  if(!e.data||e.data.type!=="midsem-notes-fullscreen")return;
-  const shell=document.querySelector("body[data-page='notes'] .notes-fullscreen");
-  if(!shell)return;
-  try{
-    if(e.data.action==="enter"&&!document.fullscreenElement){
-      if(shell.requestFullscreen)await shell.requestFullscreen();
-      else toast("Full-screen mode is not supported by this browser.");
-    }else if(e.data.action==="exit"&&document.fullscreenElement){await document.exitFullscreen();}
-  }catch(err){toast("Unable to open full-screen mode. Please use your browser's full-screen option.");}
-});
-document.addEventListener("fullscreenchange",()=>{
-  const frame=document.querySelector(".notes-reader");
-  if(frame&&frame.contentWindow)frame.contentWindow.postMessage({type:"midsem-notes-fullscreen-state",active:!!document.fullscreenElement},"*");
-});
 main.addEventListener("click",async e=>{
   const b=e.target.closest("[data-action]");if(!b)return;
   const a=b.dataset.action;
