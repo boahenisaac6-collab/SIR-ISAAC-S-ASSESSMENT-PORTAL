@@ -57,6 +57,21 @@ async function refreshStudentExamStatus(){
   finally{state.statusBusy=false;}
 }
 function studentPayload(){return {phone:state.student.phone,token:state.token};}
+function persistExamPosition(){
+  if(!state.attempt)return;
+  try{localStorage.setItem("midsem_y1_exam_progress",JSON.stringify({started_at:state.attempt.started_at,qIndex:Math.max(0,Math.min(39,Number(state.qIndex)||0)),flagged:state.flagged||[],saved_at:Date.now()}));}catch(e){}
+}
+function restoreExamPosition(attempt){
+  state.qIndex=0;
+  try{
+    const saved=JSON.parse(localStorage.getItem("midsem_y1_exam_progress")||"null");
+    if(saved&&saved.started_at===attempt.started_at){
+      const n=Number(saved.qIndex);
+      if(Number.isInteger(n)&&n>=0&&n<40)state.qIndex=n;
+      if(Array.isArray(saved.flagged))state.flagged=saved.flagged.filter(x=>Number.isInteger(x)&&x>=0&&x<40);
+    }
+  }catch(e){}
+}
 function home(){
   setPage("home");
   main.innerHTML='<section class="hero"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%20160%22%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20rx%3D%2228%22%20fill%3D%22%23172554%22%2F%3E%3Cpath%20d%3D%22M80%2012%20138%2034v42c0%2038-25%2061-58%2076C47%20137%2022%20114%2022%2076V34z%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M80%2027%20124%2044v31c0%2028-18%2048-44%2062-26-14-44-34-44-62V44z%22%20fill%3D%22%23d4a72c%22%2F%3E%3Ctext%20x%3D%2280%22%20y%3D%2291%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%22%20font-size%3D%2238%22%20font-weight%3D%22bold%22%20fill%3D%22%23172554%22%3EAM%3C%2Ftext%3E%3C%2Fsvg%3E" alt="School crest"><div class="eyebrow">Year 1 · Weeks 11–24</div><h1>Mid-Semester Test</h1><p>Mathematics and Additional Mathematics online assessment. You may review the topic notes before the test. Confirm that you have read or are familiar with the materials to proceed.</p><div class="pills"><span class="pill">40 questions</span><span class="pill">80 minutes</span><span class="pill">Automatic marking</span><span class="pill">Printable scripts</span></div></section>'+
@@ -119,8 +134,8 @@ async function continueStudent(){
     const d=await api("student_result",studentPayload());updateSettings(d.settings);
     if(!d.attempt){renderNotes();return;}
     state.attempt=d.attempt;state.answerKey=d.answer_key||null;
-    if(d.attempt.status==="submitted"){state.result=d.attempt;renderResult();return;}
-    state.answers=d.attempt.answers||"-".repeat(40);state.qIndex=0;state.flagged=JSON.parse(localStorage.getItem("midsem_y1_flags")||"[]");renderTest();
+    if(d.attempt.status==="submitted"){state.result=d.attempt;localStorage.removeItem("midsem_y1_exam_progress");renderResult();return;}
+    state.answers=d.attempt.answers||"-".repeat(40);state.flagged=JSON.parse(localStorage.getItem("midsem_y1_flags")||"[]");restoreExamPosition(d.attempt);renderTest();
   }catch(e){toast(e.message);if(e.message.toLowerCase().includes("session")){localStorage.removeItem("midsem_y1_student_token");localStorage.removeItem("midsem_y1_student");state.token="";state.student=null;registerScreen();}}
 }
 function renderNotes(){
@@ -154,7 +169,7 @@ async function beginExam(){
     const perm=Array.from({length:40},()=>shuffle([0,1,2,3]));
     const d=await api("start",{...studentPayload(),question_order:order,option_order:perm});
     if(!d.attempt)throw new Error("The test could not start. Please try again or contact your teacher.");
-    state.attempt=d.attempt;state.answers=d.attempt.answers||"-".repeat(40);state.qIndex=0;state.flagged=[];localStorage.setItem("midsem_y1_flags","[]");renderTest();
+    state.attempt=d.attempt;state.answers=d.attempt.answers||"-".repeat(40);state.qIndex=0;state.flagged=[];localStorage.removeItem("midsem_y1_exam_progress");localStorage.setItem("midsem_y1_flags","[]");renderTest();
   }catch(e){toast(e.message||"The test could not start. Please try again.");}
   finally{
     if(b.isConnected){b.dataset.busy="";b.classList.remove("is-loading");b.disabled=!$("#notesConfirm")?.checked;b.textContent="Start the test";}
@@ -164,7 +179,7 @@ function timeLeft(){if(!state.attempt)return 0;return Math.max(0,80*60000-(Date.
 function fmtTime(ms){const s=Math.ceil(ms/1000),m=Math.floor(s/60),r=s%60;return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");}
 function renderTest(){
   ensureMathFonts();
-  setPage("test");clearInterval(state.timerId);
+  setPage("test");clearInterval(state.timerId);persistExamPosition();
   const order=state.attempt.question_order,qi=order[state.qIndex],q=DATA[state.student.subject].qs[qi],perm=state.attempt.option_order[qi];
   const answered=state.answers.replace(/-/g,"").length;
   main.innerHTML='<section class="panel"><div class="exam-head"><div><div class="small muted">'+esc(state.student.full_name)+' · '+esc(state.student.class_name)+'</div><h2 style="margin:5px 0">'+DATA[state.student.subject].title+' · Objective Test</h2><div class="small muted">Question '+(state.qIndex+1)+' of 40 · Week '+q.w+'</div></div><div class="timer" id="timer">80:00</div></div><div class="progress" style="margin-top:14px"><i style="width:'+(answered/40*100)+'%"></i></div><div class="q-card"><div class="q-top"><span>QUESTION '+(state.qIndex+1)+'</span><span>WEEK '+q.w+'</span></div><div class="q-stem">'+q.q+(q.f||"")+'</div><div id="options">'+perm.map((original,display)=>'<button class="option '+(state.answers[qi]===String(original)?"selected":"")+'" data-action="answer" data-option="'+original+'"><span class="letter">'+letters[display]+'</span><span class="optext">'+q.o[original]+'</span></button>').join("")+'</div></div><div class="q-nav"><button class="btn ghost" data-action="prev" '+(state.qIndex===0?"disabled":"")+'>← Previous</button><div class="small muted"><span>'+answered+' answered · '+(40-answered)+' remaining</span><span id="saveState" class="save-state">Saved</span></div><button class="btn" data-action="next">'+(state.qIndex===39?"Review & submit":"Next →")+'</button></div><div class="q-grid">'+order.map((original,i)=>'<button class="'+(i===state.qIndex?"current ":"")+(state.answers[original]!=="-"?"answered ":"")+(state.flagged.includes(original)?"flagged":"")+'" data-action="jump" data-index="'+i+'">'+(i+1)+'</button>').join("")+'</div><div class="actions"><button class="btn ghost smallbtn" data-action="flag">'+(state.flagged.includes(qi)?"Remove flag":"Flag this question")+'</button><button class="btn red smallbtn" data-action="submit">Submit test</button></div><p class="small muted">Your answers are saved online as you work. Once submitted, you cannot change them.</p></section>';
@@ -190,7 +205,7 @@ async function finishExam(auto=false,confirmed=false){
     const submitButton=main.querySelector("[data-action=confirm-submit]");if(submitButton){submitButton.disabled=true;submitButton.classList.add("is-loading");submitButton.textContent="Submitting your work…";}
     toast("Submitting your answers securely…");
     const d=await api("submit",{...studentPayload(),answers:state.answers});
-    state.submitting=false;state.result=d.result;state.answerKey=d.answer_key||null;updateSettings(d.settings);toast("Your test has been submitted successfully.","success");renderResult();
+    state.submitting=false;state.result=d.result;state.answerKey=d.answer_key||null;localStorage.removeItem("midsem_y1_exam_progress");updateSettings(d.settings);toast("Your test has been submitted successfully.","success");renderResult();
   }catch(e){state.submitting=false;toast(e.message||"Submission failed. Your saved answers are still available.","error");renderTest();}
 }
 async function loadStudentResult(){
@@ -392,10 +407,10 @@ main.addEventListener("click",async e=>{
     if(a==="student-notes"){await ensureData();if(state.student)renderNotes();return;}
     if(a==="begin-exam"){await beginExam();return;}
     if(a==="answer"){const order=state.attempt.question_order,qi=order[state.qIndex],orig=String(b.dataset.option);state.answers=state.answers.slice(0,qi)+orig+state.answers.slice(qi+1);main.querySelectorAll(".option").forEach(option=>option.classList.toggle("selected",option.dataset.option===orig));const answered=state.answers.split("").filter(x=>x!=="-").length;const progress=main.querySelector(".progress i");if(progress)progress.style.width=(answered/40*100)+"%";const summary=main.querySelector(".q-nav .small");if(summary){const span=summary.querySelector("span");if(span)span.textContent=answered+" answered · "+(40-answered)+" remaining";else summary.textContent=answered+" answered · "+(40-answered)+" remaining";}const grid=main.querySelector('.q-grid [data-index="'+state.qIndex+'"]');if(grid)grid.classList.add("answered");queueSave();return;}
-    if(a==="prev"){state.qIndex=Math.max(0,state.qIndex-1);renderTest();return;}
-    if(a==="next"){if(state.qIndex===39){state.confirmSubmit=true;renderTest();}else{state.qIndex++;renderTest();}return;}
-    if(a==="jump"){state.qIndex=Number(b.dataset.index);renderTest();return;}
-    if(a==="flag"){const qi=state.attempt.question_order[state.qIndex];if(state.flagged.includes(qi))state.flagged=state.flagged.filter(x=>x!==qi);else state.flagged.push(qi);localStorage.setItem("midsem_y1_flags",JSON.stringify(state.flagged));renderTest();return;}
+    if(a==="prev"){state.qIndex=Math.max(0,state.qIndex-1);persistExamPosition();renderTest();return;}
+    if(a==="next"){if(state.qIndex===39){state.confirmSubmit=true;renderTest();}else{state.qIndex++;persistExamPosition();renderTest();}return;}
+    if(a==="jump"){state.qIndex=Number(b.dataset.index);persistExamPosition();renderTest();return;}
+    if(a==="flag"){const qi=state.attempt.question_order[state.qIndex];if(state.flagged.includes(qi))state.flagged=state.flagged.filter(x=>x!==qi);else state.flagged.push(qi);localStorage.setItem("midsem_y1_flags",JSON.stringify(state.flagged));persistExamPosition();renderTest();return;}
     if(a==="submit"){state.confirmSubmit=true;state.finalSubmitConfirm=false;renderTest();return;}
     if(a==="cancel-submit"){state.confirmSubmit=false;renderTest();return;}
     if(a==="continue-submit"){state.confirmSubmit=false;state.finalSubmitConfirm=true;renderTest();return;}
