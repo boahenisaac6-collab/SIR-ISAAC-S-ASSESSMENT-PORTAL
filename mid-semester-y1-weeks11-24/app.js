@@ -227,7 +227,68 @@ function renderResult(){
   main.innerHTML='<section class="panel"><div class="small muted">'+esc(r.full_name)+' · '+esc(r.class_name)+' · '+DATA[r.subject].title+'</div><div class="result-hero" style="margin-top:12px">'+(canScore?'<div class="score-big">'+score+' / 40</div><div class="remark">'+remark(p)+' · '+p+'%</div><div class="small muted" style="margin-top:7px">Score out of 20: '+(score/2).toFixed(1)+'</div>':'<div class="score-big" style="font-size:28px">Test submitted</div><div class="remark">Your teacher has not released the result yet.</div>')+'</div><div class="info-grid" style="margin-top:12px"><div class="info-box"><b>'+r.answers.replace(/-/g,"").length+' / 40</b><span>Questions answered</span></div><div class="info-box"><b>'+fmtTime(new Date(r.submitted_at||Date.now()).getTime()-new Date(r.started_at).getTime())+'</b><span>Time used</span></div><div class="info-box"><b>'+new Date(r.submitted_at||Date.now()).toLocaleDateString()+'</b><span>Submitted</span></div></div>'+(canScore?'<section class="panel" style="margin:16px 0 0;padding:14px"><h3>Score by topic</h3><div class="table-wrap"><table><tr><th>Topic</th><th>Week</th><th>Score</th></tr>'+topicHtml+'</table></div></section>':'')+'<div class="actions"><button class="btn secondary" data-action="refresh-result">Refresh my result</button>'+(canScore?'<button class="btn ghost" data-action="print-slip">Print result slip</button>':'')+(canScript?'<button class="btn gold" data-action="print-student-script">Print marked script & solutions</button>':'')+'<button class="btn gold" data-action="student-notes">Continue learning materials</button><button class="btn ghost" data-action="home">Home</button></div><p class="small muted">'+(canScript?"Your marked answers and worked solutions are now available.":canScore?"Your score has been released. The marked script will appear when your teacher releases it.":"Your script has been saved and marked. Your score and marked script will appear when your teacher releases them.")+'</p></section>';
 }
 function schoolHead(sub){return '<div class="school-head"><img src="'+"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%20160%22%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20rx%3D%2228%22%20fill%3D%22%23172554%22%2F%3E%3Cpath%20d%3D%22M80%2012%20138%2034v42c0%2038-25%2061-58%2076C47%20137%2022%20114%2022%2076V34z%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M80%2027%20124%2044v31c0%2028-18%2048-44%2062-26-14-44-34-44-62V44z%22%20fill%3D%22%23d4a72c%22%2F%3E%3Ctext%20x%3D%2280%22%20y%3D%2291%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%22%20font-size%3D%2238%22%20font-weight%3D%22bold%22%20fill%3D%22%23172554%22%3EAM%3C%2Ftext%3E%3C%2Fsvg%3E"+'" alt="crest"><div class="school-name">AKUSE METHODIST SENIOR HIGH / TECHNICAL SCHOOL<small>MATHEMATICS DEPARTMENT</small><small>'+esc(sub)+'</small></div><img src="'+"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%20160%22%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20rx%3D%2228%22%20fill%3D%22%23172554%22%2F%3E%3Cpath%20d%3D%22M80%2012%20138%2034v42c0%2038-25%2061-58%2076C47%20137%2022%20114%2022%2076V34z%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M80%2027%20124%2044v31c0%2028-18%2048-44%2062-26-14-44-34-44-62V44z%22%20fill%3D%22%23d4a72c%22%2F%3E%3Ctext%20x%3D%2280%22%20y%3D%2291%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%22%20font-size%3D%2238%22%20font-weight%3D%22bold%22%20fill%3D%22%23172554%22%3EAM%3C%2Ftext%3E%3C%2Fsvg%3E"+'" alt=""></div>';}
-function printWrap(content){const root=$("#printRoot");root.innerHTML='<div class="print-page">'+content+'</div>';document.body.classList.add("printing");setTimeout(()=>window.print(),150);}
+let activePrintFrame=null;
+function printWrap(content){
+  // Use an isolated print document so the live application layout cannot hide,
+  // clip, or otherwise interfere with the marked script during browser printing.
+  if(activePrintFrame){try{activePrintFrame.remove();}catch(e){}activePrintFrame=null;}
+  const frame=document.createElement("iframe");
+  frame.setAttribute("title","Print examination script");
+  frame.setAttribute("aria-hidden","true");
+  frame.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+  document.body.appendChild(frame);
+  activePrintFrame=frame;
+  const doc=frame.contentDocument;
+  const styleLinks=Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(link=>{
+    const el=doc.createElement("link");el.rel="stylesheet";el.href=link.href;return el;
+  });
+  const styleTags=Array.from(document.querySelectorAll("style")).map(style=>{
+    const el=doc.createElement("style");el.textContent=style.textContent;return el;
+  });
+  doc.open();
+  doc.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Marked Examination Script</title></head><body class="printing"><div id="printRoot" class="print-root"><div class="print-page">'+content+'</div></div></body></html>');
+  doc.close();
+  styleLinks.forEach(el=>doc.head.appendChild(el));
+  styleTags.forEach(el=>doc.head.appendChild(el));
+  const printStyle=doc.createElement("style");
+  printStyle.textContent=`
+    html,body{background:#fff!important;color:#111!important;margin:0!important;padding:0!important;width:100%!important;min-height:0!important}
+    body.printing>*:not(#printRoot){display:none!important}
+    body.printing #printRoot,.printing .print-root{display:block!important;visibility:visible!important}
+    #printRoot{width:100%!important;overflow:visible!important}
+    .print-page,.script-document{display:block!important;visibility:visible!important;width:100%!important;max-width:none!important;height:auto!important;overflow:visible!important}
+    .script-columns{column-count:2;column-gap:7mm;column-rule:1px solid #bbb;column-fill:auto}
+    .script-q{break-inside:avoid;page-break-inside:avoid}
+    img,svg{max-width:100%;height:auto}
+    @page{size:A4 portrait;margin:11mm 10mm 12mm}
+    @media print{html,body{width:100%!important;margin:0!important;padding:0!important}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  `;
+  doc.head.appendChild(printStyle);
+  let printed=false;
+  const cleanup=()=>{if(activePrintFrame===frame)activePrintFrame=null;try{frame.remove();}catch(e){}};
+  frame.contentWindow.addEventListener("afterprint",cleanup,{once:true});
+  const waitForReady=async()=>{
+    try{
+      if(doc.fonts&&doc.fonts.ready)await doc.fonts.ready;
+      const sheets=Array.from(doc.querySelectorAll('link[rel="stylesheet"]'));
+      await Promise.all(sheets.map(link=>new Promise(resolve=>{
+        if(link.sheet)return resolve();
+        link.addEventListener("load",resolve,{once:true});
+        link.addEventListener("error",resolve,{once:true});
+        setTimeout(resolve,2500);
+      })));
+      await Promise.all(Array.from(doc.images).map(img=>img.complete?Promise.resolve():new Promise(resolve=>{
+        img.addEventListener("load",resolve,{once:true});img.addEventListener("error",resolve,{once:true});setTimeout(resolve,2000);
+      })));
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(printed)return;printed=true;
+        try{frame.contentWindow.focus();frame.contentWindow.print();}
+        catch(e){cleanup();toast("The print window could not be opened. Please allow printing and try again.","error");}
+      }));
+    }catch(e){cleanup();toast("The marked script could not be prepared for printing. Please try again.","error");}
+  };
+  waitForReady();
+}
 window.addEventListener("afterprint",()=>document.body.classList.remove("printing"));
 function printSlip(r){
  const score=Number(r.score||0),p=pct(score);
