@@ -844,3 +844,60 @@ body[data-page="notes"] .notes-reader{
   .script-document .credit{border-top:1px solid #999;padding-top:2mm;margin-top:3mm;text-align:center;font-size:6.5pt;line-height:1.35;color:#444;break-inside:avoid}
   .script-document .solution-unavailable{font-style:italic}
 }
+
+
+/* Mathematics marked-script correction: use the full printable page width.
+   The former two-column flow collapsed long worked solutions into very narrow
+   columns in Chromium's isolated print frame. */
+@media print{
+  html,body,body.printing,#printRoot,#printRoot .print-page,
+  .script-document,.script-columns{
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+  }
+  .script-columns{
+    display:block!important;
+    columns:auto!important;
+    column-count:1!important;
+    column-width:auto!important;
+    column-gap:0!important;
+    column-rule:0!important;
+    column-fill:auto!important;
+    width:100%!important;
+    overflow:visible!important;
+  }
+  .script-q{
+    display:block!important;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+    margin:0 0 4mm!important;
+    padding:0 0 3mm!important;
+    break-inside:auto!important;
+    page-break-inside:auto!important;
+  }
+  .script-q-heading,.script-options,.script-student-answer,
+  .script-correct-answer,.script-solution> b{
+    break-inside:avoid!important;
+    page-break-inside:avoid!important;
+  }
+  .script-q-text,.script-option-text,.script-solution,
+  .script-solution li{
+    min-width:0!important;
+    max-width:100%!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+  }
+  .script-options{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+  .script-solution{
+    width:100%!important;
+    box-sizing:border-box!important;
+    break-inside:auto!important;
+    page-break-inside:auto!important;
+  }
+}
