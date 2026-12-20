@@ -234,17 +234,35 @@ function printSlip(r){
  printWrap(schoolHead("MID-SEMESTER TEST · RESULT SLIP")+'<h2>'+DATA[r.subject].title+'</h2><div class="score-large">'+score+' / 40 &nbsp; · &nbsp; '+(score/2).toFixed(1)+' / 20</div><div class="print-meta"><span><b>Name:</b> '+esc(r.full_name)+'</span><span><b>Class:</b> '+esc(r.class_name)+'</span><span><b>Telephone:</b> '+esc(r.student_phone||r.phone||"")+'</span><span><b>Remark:</b> '+remark(p)+' ('+p+'%)</span><span><b>Submitted:</b> '+new Date(r.submitted_at).toLocaleString()+'</span></div><div class="credit">Designed by Sir Isaac</div>');
 }
 function scriptHtml(r,keyRows){
- const keyMap={};(keyRows||[]).forEach(k=>keyMap[k.question_no-1]=k);
+ const keyMap={};(keyRows||[]).forEach(k=>keyMap[Number(k.question_no)-1]=k);
  const T=DATA[r.subject],score=Number(r.score||0),p=pct(score);
- let out=schoolHead("MID-SEMESTER TEST · MARKED SCRIPT · "+T.title.toUpperCase())+'<h2>'+T.title+'</h2><div class="score-large">'+score+' / 40 &nbsp; = &nbsp; '+(score/2).toFixed(1)+' / 20</div><div class="print-meta"><span><b>Name:</b> '+esc(r.full_name)+'</span><span><b>Class:</b> '+esc(r.class_name)+'</span><span><b>Telephone:</b> '+esc(r.student_phone||"")+'</span><span><b>Date:</b> '+new Date(r.submitted_at).toLocaleDateString()+'</span><span><b>Remark:</b> '+remark(p)+' ('+p+'%)</span></div><p style="font-size:10px">The student’s selected option is outlined. <b>✓</b> indicates the correct answer; <b>✗</b> indicates a wrong answer.</p>';
+ const submittedAt=r.submitted_at?new Date(r.submitted_at):null;
+ let out='<div class="script-document">'+schoolHead("MID-SEMESTER TEST · OFFICIAL MARKED SCRIPT · "+T.title.toUpperCase())+
+ '<div class="script-title"><h1>'+T.title.toUpperCase()+'</h1><div class="script-subtitle">YEAR 1 · WEEKS 11–24 · OBJECTIVE ASSESSMENT</div></div>'+
+ '<div class="script-score-panel"><div><span>MARK AWARDED</span><strong>'+score+' <small>/ 40</small></strong></div><div><span>SCORE OUT OF 20</span><strong>'+(score/2).toFixed(1)+' <small>/ 20</small></strong></div><div><span>PERCENTAGE</span><strong>'+p+'<small>%</small></strong></div><div><span>REMARK</span><strong class="script-remark">'+remark(p)+'</strong></div></div>'+
+ '<div class="script-candidate"><div><b>STUDENT’S NAME</b><span>'+esc(r.full_name)+'</span></div><div><b>CLASS</b><span>'+esc(r.class_name)+'</span></div><div><b>TELEPHONE</b><span>'+esc(r.student_phone||r.phone||"—")+'</span></div><div><b>DATE SUBMITTED</b><span>'+(submittedAt?submittedAt.toLocaleString():"—")+'</span></div></div>'+
+ '<div class="script-instructions"><b>EXAMINER’S MARKING:</b> The student’s chosen option is circled in red. A green tick identifies the correct answer. Each question is marked automatically against the official answer key. Worked explanations are printed beneath the relevant questions.</div>'+
+ '<div class="script-columns">';
  T.qs.forEach((q,i)=>{
-   const selected=r.answers[i]==="-"?null:Number(r.answers[i]),key=keyMap[i],correct=key?Number(key.correct_index):null;
-   out+='<div class="script-q"><div><b>'+(i+1)+'.</b></div><div><div class="qtext">'+q.q+(q.f||"")+'</div><div class="opts">'+q.o.map((o,j)=>'<div class="print-opt '+(selected===j?"selected ":"")+(correct===j?"correct":"")+'"><b>'+letters[j]+'.</b><span>'+o+'</span></div>').join("")+'</div>'+(key&&key.solutions&&key.solutions.length?'<div class="solution"><b>Worked solution</b><ol>'+key.solutions.map(x=>'<li>'+x+'</li>').join("")+'</ol></div>':"")+'</div><div class="mark-col">'+(selected===null?"—":selected===correct?"✓":"✗")+'<small>'+(selected===null?"Blank":selected===correct?"Correct":"Ans: "+letters[correct])+'</small></div></div>';
+   const selected=(r.answers||"")[i]==="-"||!(r.answers||"")[i]?null:Number(r.answers[i]);
+   const key=keyMap[i],correct=key&&key.correct_index!=null?Number(key.correct_index):null;
+   const hasCorrect=Number.isInteger(correct)&&correct>=0&&correct<4;
+   const isCorrect=selected!==null&&hasCorrect&&selected===correct;
+   const options=q.o.map((o,j)=>{
+     const picked=selected===j,answer=hasCorrect&&correct===j;
+     return '<div class="script-option '+(picked?'is-selected ':'')+(answer?'is-answer':'')+'"><span class="script-option-letter '+(picked?'circled':'')+'">'+letters[j]+'</span><span class="script-option-text">'+o+'</span><span class="script-option-note">'+(picked?'STUDENT’S CHOICE':answer?'CORRECT ANSWER':'')+'</span></div>';
+   }).join("");
+   const solutions=key&&Array.isArray(key.solutions)?key.solutions.filter(x=>String(x??"").trim()):[];
+   out+='<article class="script-q"><div class="script-q-heading"><span class="script-q-number">'+(i+1)+'</span><span class="script-q-week">WEEK '+esc(q.w??"—")+'</span><span class="script-q-mark '+(isCorrect?'mark-correct':selected===null?'mark-blank':'mark-wrong')+'">'+(selected===null?'NOT ANSWERED':isCorrect?'✓ CORRECT':'✗ INCORRECT')+'</span></div>'+
+   '<div class="script-q-text">'+q.q+(q.f||"")+'</div><div class="script-options">'+options+'</div>'+
+   (selected!==null?'<div class="script-student-answer"><b>STUDENT’S ANSWER:</b> '+letters[selected]+(q.o[selected]?' — '+q.o[selected]:'')+'</div>':'<div class="script-student-answer unanswered"><b>STUDENT’S ANSWER:</b> No response recorded.</div>')+
+   (hasCorrect?'<div class="script-correct-answer"><b>OFFICIAL ANSWER:</b> '+letters[correct]+' — '+q.o[correct]+'</div>':'<div class="script-correct-answer unavailable"><b>OFFICIAL ANSWER:</b> Not available in the released marking key.</div>')+
+   '<div class="script-solution"><b>WORKED SOLUTION / EXAMINER’S EXPLANATION</b>'+(solutions.length?'<ol>'+solutions.map(x=>'<li>'+x+'</li>').join("")+'</ol>':'<p class="solution-unavailable">No worked explanation was supplied for this question in the released answer key.</p>')+'</div></article>';
  });
- out+='<div class="credit">Total: '+score+'/40 = '+(score/2).toFixed(1)+'/20 · Marked automatically · Designed by Sir Isaac</div>';
+ out+='</div><div class="script-final-summary"><div><b>FINAL SCORE</b><strong>'+score+' / 40</strong></div><div><b>SCORE OUT OF 20</b><strong>'+(score/2).toFixed(1)+'/20</strong></div><div><b>PERFORMANCE</b><strong>'+p+'% · '+remark(p)+'</strong></div></div><div class="script-signoff"><span>Teacher’s remarks: __________________________________________________</span><span>Teacher’s signature: __________________________</span></div><div class="credit">AKUSE METHODIST SENIOR HIGH / TECHNICAL SCHOOL · MATHEMATICS DEPARTMENT<br>Computer-marked examination script · Prepared for academic review</div></div>';
  return out;
 }
-function printStudentScript(){if(!state.result||!state.answerKey)return toast("The marked script has not been released yet.");printWrap(scriptHtml(state.result,state.answerKey));}
+function printStudentScript(){if(!state.result||!state.answerKey)return toast("The marked script has not been released yet.");ensureMathFonts();printWrap(scriptHtml(state.result,state.answerKey));}
 function printPaper(subj){
  const T=DATA[subj];let out=schoolHead("MID-SEMESTER TEST · YEAR 1 (WEEKS 11–24)")+'<h2>'+T.title.toUpperCase()+' · OBJECTIVE TEST · 1 HOUR 20 MINUTES</h2><p style="font-size:11px"><b>Instructions:</b> Answer all questions. Each question is followed by four options lettered A to D. Choose the correct option for each question.</p>';
  T.qs.forEach((q,i)=>{out+='<div class="print-q"><b>'+(i+1)+'.</b><div>'+q.q+(q.f||"")+'<div class="opts">'+q.o.map((o,j)=>'<div class="print-opt"><b>'+letters[j]+'.</b><span>'+o+'</span></div>').join("")+'</div></div></div>';});
