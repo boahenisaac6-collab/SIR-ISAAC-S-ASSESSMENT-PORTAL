@@ -235,7 +235,7 @@ function printWrap(content){
   const frame=document.createElement("iframe");
   frame.setAttribute("title","Print examination script");
   frame.setAttribute("aria-hidden","true");
-  frame.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+  frame.style.cssText="position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;visibility:visible;";
   document.body.appendChild(frame);
   activePrintFrame=frame;
   const doc=frame.contentDocument;
