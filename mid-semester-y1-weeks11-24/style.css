@@ -901,3 +901,44 @@ body[data-page="notes"] .notes-reader{
     page-break-inside:auto!important;
   }
 }
+
+
+/* Formal mathematical typography for marked scripts */
+@media print{
+  .script-document{
+    font-family:Arial,Helvetica,sans-serif!important;
+    font-size:9.2pt!important;
+    line-height:1.42!important;
+    color:#172033!important;
+    font-variant-numeric:lining-nums;
+  }
+  .script-q-text{font-size:10pt!important;line-height:1.5!important;margin:0 0 2.2mm!important}
+  .script-options{gap:1.5mm 4mm!important;margin:1.5mm 0 2mm!important}
+  .script-option{font-size:9pt!important;line-height:1.42!important;padding:1mm!important}
+  .script-student-answer,.script-correct-answer{font-size:8.2pt!important;line-height:1.4!important;margin-top:1.5mm!important}
+  .script-solution{
+    margin-top:2mm!important;padding:2.5mm 3mm!important;
+    border-left:2px solid #64748b!important;
+    background:#f6f8fb!important;
+    font-size:8.8pt!important;line-height:1.5!important;
+  }
+  .script-solution ol{padding-left:6mm!important;margin:1mm 0 0!important}
+  .script-solution li{padding-left:1mm!important;margin:1.2mm 0!important;line-height:1.55!important}
+  .script-document .katex{
+    font-size:1.12em!important;
+    font-family:KaTeX_Main, "Times New Roman", serif!important;
+    line-height:1.25!important;
+    white-space:normal;
+  }
+  .script-document .katex .vlist-t{display:inline-table!important;table-layout:fixed!important;border-collapse:collapse!important}
+  .script-document .katex .vlist-r{display:table-row!important}
+  .script-document .katex .vlist{display:table-cell!important;vertical-align:bottom!important;position:relative!important}
+  .script-document .katex .vlist>span{display:block!important;height:0!important;position:relative!important}
+  .script-document .katex .vlist>span>span{display:inline-block!important}
+  .script-document .katex .base,.script-document .katex .strut{display:inline-block!important}
+  .script-document .katex .frac-line{display:inline-block!important;border-bottom-style:solid!important}
+  .script-document .katex-display{display:block!important;text-align:center!important;margin:2mm auto!important;white-space:normal!important}
+  .script-document .katex-display>.katex{display:block!important;text-align:center!important;white-space:normal!important}
+  .script-document .katex-display>.katex>.katex-html{display:block!important;position:relative!important}
+  .script-q{margin-bottom:4mm!important;padding-bottom:3mm!important}
+}
