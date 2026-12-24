@@ -209,7 +209,7 @@ async function finishExam(auto=false,confirmed=false){
     const submitButton=main.querySelector("[data-action=confirm-submit]");if(submitButton){submitButton.disabled=true;submitButton.classList.add("is-loading");submitButton.textContent="Submitting your work…";}
     toast("Submitting your answers securely…");
     const d=await api("submit",{...studentPayload(),answers:state.answers});
-    state.submitting=false;state.result=d.result;state.answerKey=d.answer_key||null;localStorage.removeItem("midsem_y1_exam_progress");updateSettings(d.settings);toast("Your test has been submitted successfully.","success");renderResult();
+    state.submitting=false;state.result=d.result;state.retakeAvailable=!!d.retake_available;state.retakeUsed=!!d.retake_used;state.answerKey=d.answer_key||null;localStorage.removeItem("midsem_y1_exam_progress");updateSettings(d.settings);toast("Your test has been submitted successfully.","success");renderResult();
   }catch(e){state.submitting=false;toast(e.message||"Submission failed. Your saved answers are still available.","error");renderTest();}
 }
 async function loadStudentResult(){
