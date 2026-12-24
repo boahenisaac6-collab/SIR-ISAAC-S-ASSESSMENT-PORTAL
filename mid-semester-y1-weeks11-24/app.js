@@ -176,7 +176,7 @@ async function beginExam(retake=false){
     state.attempt=d.attempt;state.answers=d.attempt.answers||"-".repeat(40);state.qIndex=0;state.flagged=[];localStorage.removeItem("midsem_y1_exam_progress");localStorage.setItem("midsem_y1_flags","[]");renderTest();
   }catch(e){toast(e.message||"The test could not start. Please try again.");}
   finally{
-    if(b.isConnected){b.dataset.busy="";b.classList.remove("is-loading");b.disabled=!$("#notesConfirm")?.checked;b.textContent="Start the test";}
+    if(b.isConnected){b.dataset.busy="";b.classList.remove("is-loading");if(retake){b.disabled=false;b.textContent="I am ready — re-attempt now";}else{b.disabled=!$("#notesConfirm")?.checked;b.textContent="Start the test";}}
   }
 }
 function timeLeft(){if(!state.attempt)return 0;return Math.max(0,80*60000-(Date.now()-new Date(state.attempt.started_at).getTime()));}
